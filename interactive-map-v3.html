@@ -1,0 +1,2878 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>丝绸之路</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e6e6e6;
+            overflow: hidden;
+        }
+        
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+        
+        /* 左侧控制面板 */
+        .control-panel {
+            width: 300px;
+            background: rgba(30, 30, 46, 0.95);
+            padding: 20px;
+            border-right: 2px solid #4a90e2;
+            overflow-y: auto;
+            box-shadow: 5px 0 15px rgba(0, 0, 0, 0.3);
+        }
+        
+        .control-panel h1 {
+            color: #4a90e2;
+            margin-bottom: 10px;
+            font-size: 1.8rem;
+            text-align: center;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #4a90e2;
+        }
+        
+        .control-panel h2 {
+            color: #8B4513;
+            margin: 20px 0 10px 0;
+            font-size: 1.3rem;
+        }
+        
+/* 地图与玩家面板容器 */
+        .map-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            background: #0f3460;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .map-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            background: #0f3460;
+            min-height: 400px;
+            margin-bottom: 140px; /* 为 player-panel 预留空间 */
+        }
+
+        .player-panel {
+            position: absolute;
+            bottom: 10px; /* 距离屏幕底部20px */
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: row;
+            gap: 12px;
+            background: rgba(20, 20, 35, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-top: 2px solid rgba(74, 144, 226, 0.6);
+            padding: 12px 16px;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 -4px 25px rgba(0,0,0,0.45);
+            border-radius: 12px;
+            width: 800px;
+            z-index: 10;
+            min-height: 80px;
+            backdrop-filter: blur(10px);
+        }
+
+        #mapCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            cursor: grab;
+            width: 100%;
+            height: 100%;
+        }
+        
+        #mapCanvas:active {
+            cursor: grabbing;
+        }
+        
+        /* 游戏状态 */
+        .game-state {
+            background: rgba(74, 144, 226, 0.1);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid #4a90e2;
+        }
+        
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .stat-label {
+            color: #a0a0c0;
+        }
+        
+        .stat-value {
+            color: #ffffff;
+            font-weight: bold;
+        }
+        
+        /* 行情和货舱 */
+        .market-section {
+            background: rgba(139, 69, 19, 0.1);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid #8B4513;
+        }
+
+        .market-section h2 {
+            margin-bottom: 10px;
+            color: #FFD700;
+            font-size: 1.2rem;
+        }
+
+        .market-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .market-card {
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 8px;
+            min-height: 70px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            color: #f6f6f6;
+            cursor: pointer;
+        }
+
+        .trade-menu-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.35);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .trade-menu {
+            background: #1a1a2e;
+            border: 1px solid #4a90e2;
+            border-radius: 10px;
+            width: 300px;
+            padding: 12px;
+            color: #ffffff;
+            box-shadow: 0 0 16px rgba(0,0,0,0.5);
+        }
+
+        .trade-menu h3 {
+            margin-bottom: 8px;
+            color: #ffd700;
+            font-size: 1rem;
+        }
+
+        .trade-menu button {
+            width: 100%;
+            text-align: left;
+            margin-bottom: 6px;
+            background: rgba(255,255,255,0.08);
+            color: #fff;
+            border: 1px solid #555;
+            border-radius: 6px;
+            padding: 8px;
+            cursor: pointer;
+        }
+
+        .trade-menu button:hover {
+            background: rgba(74, 144, 226, 0.3);
+        }
+
+        .market-card .item-name {
+            font-size: 0.95rem;
+            font-weight: bold;
+        }
+
+        .market-card .rate {
+            font-size: 0.9rem;
+            color: #FFD700;
+            margin-top: 6px;
+        }
+
+        .market-card.highlight1, .cargo-hold-item.highlight1 {
+            border-color: #4caf50;
+            box-shadow: 0 0 10px rgba(76, 175, 80, 0.4);
+            background: rgba(76, 175, 80, 0.1);
+        }
+
+        .market-card.highlight2, .cargo-hold-item.highlight2 {
+            border-color: #ff9800;
+            box-shadow: 0 0 10px rgba(255, 152, 0, 0.6);
+            background: rgba(255, 152, 0, 0.15);
+        }
+
+        .market-list, .cargo-hold-list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            min-height: 64px;
+        }
+
+        .cargo-hold-item {
+            min-width: 96px;
+            flex: 1 1 22%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            padding: 8px;
+            font-size: 0.85rem;
+            color: #f5f5f5;
+            white-space: nowrap;
+        }
+
+        .cargo-hold-item.empty {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px dashed rgba(255,255,255,0.2);
+            color: #ccc;
+            justify-content: center;
+        }
+
+        .market-item {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            margin-bottom: 8px;
+            padding: 8px;
+            font-size: 0.9rem;
+            color: #f5f5f5;
+        }
+
+        .market-item .label, .cargo-hold-item .label {
+            font-weight: bold;
+        }
+
+        .market-item .value, .cargo-hold-item .value {
+            color: #FFD700;
+        }
+        
+        /* 移动控制 */
+        .move-controls {
+            background: rgba(74, 144, 226, 0.1);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid #4a90e2;
+        }
+        
+        .move-info {
+            text-align: center;
+            margin-bottom: 15px;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+        }
+        
+        .move-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        
+        /* 骰子区域 */
+        .dice-area, .cargo-hold {
+            display: flex;
+            text-align: center;
+            margin: 0;
+            padding: 8px;
+            background: rgba(139, 69, 19, 0.1);
+            border-radius: 8px;
+            border: 1px solid #8B4513;
+            min-height: 120px;
+            gap: 8px;
+        }
+
+        .dice-area {
+            flex: 1 1 30%;
+            flex-direction: row;
+        }
+
+        .cargo-hold {
+            flex: 1 1 65%;
+            flex-direction: column;
+        }
+        
+        .dice {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #4caf50, #45a049);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            margin-bottom: 15px;
+            user-select: none;
+            margin:auto;
+        }
+        
+        .dice:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+        }
+        
+        .dice.rolling {
+            animation: rollAnimation 0.5s ease-in-out infinite;
+        }
+
+        .mode-area {
+            display: flex;
+            flex-direction: column;
+            text-align: center;
+            margin: 20px 0;
+            padding: 15px;
+            background: rgba(139, 69, 19, 0.1);
+            border-radius: 8px;
+            border: 1px solid #8B4513;
+        }
+        
+        
+        @keyframes rollAnimation {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(90deg) scale(1.1); }
+            50% { transform: rotate(180deg) scale(1); }
+            75% { transform: rotate(270deg) scale(1.1); }
+        }
+        
+        .dice.event {
+            background: linear-gradient(135deg, #ff9800, #f57c00);
+        }
+        
+        /* 按钮样式 */
+        .button {
+            background: linear-gradient(135deg, #4a90e2, #2C6BB0);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 6px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            width: 100%;
+            margin-top: 10px;
+            font-weight: 500;
+        }
+        
+        .button:hover {
+            background: linear-gradient(135deg, #2C6BB0, #1a4a8a);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(42, 107, 176, 0.4);
+        }
+        
+        .button:active {
+            transform: translateY(0);
+        }
+        
+        .button.secondary {
+            background: linear-gradient(135deg, #8B4513, #654321);
+        }
+        
+        .button.secondary:hover {
+            background: linear-gradient(135deg, #654321, #4a2f1a);
+        }
+        
+        .button.success {
+            background: linear-gradient(135deg, #4caf50, #45a049);
+        }
+        
+        .button.success:hover {
+            background: linear-gradient(135deg, #45a049, #3d8b40);
+        }
+        
+        .button.warning {
+            background: linear-gradient(135deg, #ff9800, #f57c00);
+        }
+        
+        .button.warning:hover {
+            background: linear-gradient(135deg, #f57c00, #e65100);
+        }
+        
+        .button.small {
+            padding: 8px 15px;
+            font-size: 0.9rem;
+        }
+
+        .button.medium {
+            width: 80px;
+            height: 80px;
+            padding: 16px 16px;
+            font-size: 1.8rem;
+        }
+
+        .button:disabled,
+        .button.disabled {
+            background: #4c586a !important;
+            color: #d7dde8 !important;
+            border-color: #3f4a5b !important;
+            cursor: not-allowed;
+            box-shadow: none !important;
+            opacity: 0.65;
+        }
+        
+        /* 位置信息 */
+        .location-info {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .location-list {
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+        
+        .location-item {
+            padding: 8px 12px;
+            margin-bottom: 5px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+        
+        .location-item:hover {
+            background: rgba(74, 144, 226, 0.2);
+            border-color: #4a90e2;
+        }
+        
+        .location-item.current {
+            background: rgba(139, 69, 19, 0.3);
+            border-color: #8B4513;
+            color: #ffcc99;
+        }
+        
+        .location-item.reachable {
+            background: rgba(76, 175, 80, 0.2);
+            border-color: #4caf50;
+        }
+        
+        /* 游戏日志 */
+        .game-log {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            height: 200px;
+            overflow-y: auto;
+        }
+        
+        .log-entry {
+            padding: 6px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 0.9rem;
+            color: #cccccc;
+        }
+        
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+        
+        .log-entry.new {
+            color: #4a90e2;
+            font-weight: bold;
+        }
+        
+        .log-entry.move {
+            color: #4caf50;
+        }
+        
+        .log-entry.trade {
+            color: #FFD700;
+        }
+        
+        .log-entry.event {
+            color: #ff9800;
+        }
+        
+        /* 控制提示 */
+        .controls-hint {
+            margin-top: 20px;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            font-size: 0.85rem;
+            color: #a0a0c0;
+            text-align: center;
+        }
+        
+        /* 响应式调整 */
+        @media (max-width: 1200px) {
+            .container {
+                flex-direction: column;
+            }
+            
+            .control-panel {
+                width: 100%;
+                height: 50vh;
+                border-right: none;
+                border-bottom: 2px solid #4a90e2;
+            }
+            
+            .map-container {
+                height: 50vh;
+            }
+        }
+        
+        /* 格子标记 */
+        .grid-marker {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: rgba(255, 255, 255, 0.7);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 5;
+        }
+        
+        .grid-marker.reachable {
+            background: rgba(76, 175, 80, 0.9);
+            box-shadow: 0 0 8px rgba(76, 175, 80, 0.8);
+            cursor: pointer;
+            pointer-events: auto;
+        }
+        
+        .grid-marker.reachable:hover {
+            background: #4caf50;
+            transform: translate(-50%, -50%) scale(1.3);
+            box-shadow: 0 0 12px rgba(76, 175, 80, 1);
+        }
+        
+        .grid-marker.player {
+            background: #FFD700;
+            box-shadow: 0 0 10px rgba(255, 215, 0, 0.8);
+            width: 16px;
+            height: 16px;
+            z-index: 10;
+        }
+        
+        /* 货物标记 */
+        .cargo-marker {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: rgba(255, 215, 0, 0.8);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+            color: #000;
+        }
+        
+        /* 城市货物价格 */
+        .city-marker {
+            position: absolute;
+            width: 28px;
+            height: 28px;
+            background: rgba(66, 133, 244, 0.85);
+            border: 2px solid #FFFFFF;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 7;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: #fff;
+            font-size: 14px;
+            pointer-events: auto;
+        }
+
+        .city-marker.current {
+            border-color: #FFD700;
+            box-shadow: 0 0 12px rgba(255, 215, 0, 0.9);
+        }
+
+        .city-marker.reachable {
+            box-shadow: 0 0 12px rgba(76, 175, 80, 0.8);
+            background: rgba(76, 175, 80, 0.9);
+        }
+
+        .city-price {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.7);
+            color: #FFD700;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: bold;
+            transform: translate(-50%, 0);
+            white-space: nowrap;
+            z-index: 7;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 左侧控制面板 -->
+        <div class="control-panel">
+            <h1>🐫 丝绸之路🚢</h1>
+            
+            <div class="market-section">
+                <h2>行情</h2>
+                <div id="marketHeader" style="margin-bottom: 8px; color: #ffffff; font-size: 0.95rem;">当前城市: -</div>
+                <div id="marketGrid" class="market-grid">
+                    <!-- 行情四宫格 -->
+                </div>
+            </div>
+
+            <div id="tradeMenuOverlay" class="trade-menu-overlay" onclick="closeTradeMenu()">
+                <div class="trade-menu" onclick="event.stopPropagation()">
+                            <h3 id="tradeMenuTitle">选择交易源</h3>
+                    <div id="tradeMenuButtons"></div>
+                    <div id="tradeQuantityArea" style="margin-top: 8px; display: none;">
+                        <div style="margin-bottom:6px; color:#fff;">交易数量</div>
+                        <div style="display:flex; gap:6px; align-items:center;">
+                            <button class="button small" id="tradeDecrease">-</button>
+                            <input id="tradeQuantityInput" type="number" value="0" min="0" style="width:70px; text-align:center;" />
+                            <button class="button small" id="tradeIncrease">+</button>
+                        </div>
+                        <div style="margin-top:6px; font-size:0.85rem; color:#ccc;" id="tradeQuantityHint">按行情比例步进</div>
+                        <div style="margin-top:6px; color:#f5f5f5;" id="tradePreview">预计获得：0</div>
+                        <button class="button small success" id="tradeConfirmBtn" style="margin-top:8px;">确认兑换</button>
+                    </div>
+                    <button class="button small warning" style="margin-top:8px;" onclick="closeTradeMenu()">取消交易</button>
+                </div>
+            </div>
+
+            <div class="game-log">
+                <h2>游戏日志</h2>
+                <div id="logContent">
+                    <div class="log-entry">欢迎来到丝绸之路完整贸易版！</div>
+                    <div class="log-entry">新特性：</div>
+                    <div class="log-entry">• 完整的货物交易系统</div>
+                    <div class="log-entry">• 4格仓库，每格存放1种货物</div>
+                    <div class="log-entry">• 城市有不同货物价格</div>
+                    <div class="log-entry">• 低买高卖赚取利润</div>
+                </div>
+            </div>
+            <div class="controls-hint">
+                🎮 控制提示：买卖货物 | 低买高卖 | 规划贸易路线
+            </div>
+        </div>
+
+        <!-- 事件对话框 -->
+        <div id="eventDialogOverlay" class="trade-menu-overlay" style="display: none;">
+            <div class="trade-menu" style="width: 400px;">
+                <h3 id="eventDialogTitle">事件标题</h3>
+                <div id="eventDialogDescription" style="margin-bottom: 10px; color: #ccc; font-size: 0.9rem;">事件描述</div>
+                <div id="eventDialogEffect" style="margin-bottom: 15px; color: #ffd700; font-weight: bold;">事件效果</div>
+                <button class="button success" style="width: 100%;">确定</button>
+            </div>
+        </div>
+
+        <div class="map-panel">
+        <div class="map-container">
+            <canvas id="mapCanvas"></canvas>
+            <!-- 格子标记将在这里动态生成 -->
+            <div id="gridMarkers"></div>
+        </div>
+            <div class="player-panel">
+                <div class="dice-area">
+                    <div class="dice" id="diceElement" onclick="rollDice()">点击开始</div>
+                    <button class="dice" onclick="endTurn()">结束回合</button>
+                    <div>
+                        <div id="modeInfo" style="margin:8px 0; color:#fff; font-size:0.9rem;">骆驼</div>
+                        <button class="button small" id="toggleModeBtn" onclick="toggleMode()">切换形态</button>
+                    </div>
+                </div>
+                <div class="cargo-hold" style="margin-left: 12px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0px; padding-left: 20px; padding-right: 20px;">
+                        <h2 style="margin: 0; font-size: 1.2rem;">货舱</h2>
+                        <div id="cargoSilverDisplay" style="color: #ffffff; font-size: 0.95rem; font-weight: bold;">白银: 0 两</div>
+                    </div>
+                    <ul id="cargoHoldList" class="cargo-hold-list"></ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== 游戏状态 ====================
+        const gameState = {
+            // 玩家状态
+            player: {
+                position: null,           // 当前位置ID
+                positionType: null,       // 'city' 或 'grid'
+                actionPoints: 0,          // 当前行动力
+                maxActionPoints: 0,       // 最大行动力
+                mode: 'camel',            // 当前形态: camel 或 ship
+                silver: 50,               // 银两 (增加起始资金)
+                turn: 1,                  // 当前回合
+                isMoving: false,          // 是否正在移动
+                selectedPath: null,       // 选择的移动路径
+                cargo: [],                // 货物数组，最多4个
+                tradeCards: [],           // 手中交易卡
+                tradeSelection: { sourceId: null, targetId: null, sourceSide: null, targetSide: null },
+                hasTradedThisTurn: false, // 本回合是否已交易
+            },
+            
+            // 地图状态
+            map: {
+                cities: [],               // 城市数组
+                grids: [],                // 格子数组
+                connections: [],          // 连接数组
+                scale: 1,                 // 地图缩放
+                offsetX: 0,               // 地图X偏移
+                offsetY: 0,               // 地图Y偏移
+                isDragging: false,        // 是否正在拖动
+                lastMouseX: 0,            // 上次鼠标X位置
+                lastMouseY: 0,            // 上次鼠标Y位置
+            },
+            
+        // 货物配置 - 19种丝绸之路货物
+        cargoTypes: [
+            // 高价值货物 (基础价格 7-10)
+            { id: 'silk', name: '丝绸', basePrice: 10, color: '#FF6B6B', emoji: '🧵' },
+            { id: 'jade', name: '玉石', basePrice: 9, color: '#118AB2', emoji: '💎' },
+            { id: 'gold', name: '黄金', basePrice: 10, color: '#FFD700', emoji: '🥇' },
+            { id: 'pearl', name: '珍珠', basePrice: 8, color: '#F0F8FF', emoji: '🫧' },
+            { id: 'ivory', name: '象牙', basePrice: 9, color: '#FFF8DC', emoji: '🐘' },
+            
+            // 中等价值货物 (基础价格 5-7)
+            { id: 'porcelain', name: '瓷器', basePrice: 7, color: '#FFD166', emoji: '🏺' },
+            { id: 'bronze', name: '青铜器', basePrice: 6, color: '#CD7F32', emoji: '⚱️' },
+            { id: 'lacquer', name: '漆器', basePrice: 6, color: '#8B4513', emoji: '🎨' },
+            { id: 'incense', name: '香料', basePrice: 5, color: '#D2691E', emoji: '🪔' },
+            { id: 'perfume', name: '香水', basePrice: 7, color: '#DA70D6', emoji: '💐' },
+            
+            // 日常货物 (基础价格 3-5)
+            { id: 'tea', name: '茶叶', basePrice: 4, color: '#4ECDC4', emoji: '🍵' },
+            { id: 'spice', name: '调味料', basePrice: 3, color: '#06D6A0', emoji: '🌶️' },
+            { id: 'medicine', name: '药材', basePrice: 4, color: '#EF476F', emoji: '🌿' },
+            { id: 'paper', name: '纸张', basePrice: 3, color: '#FFFFFF', emoji: '📜' },
+            { id: 'cotton', name: '棉花', basePrice: 3, color: '#F5F5F5', emoji: '🧶' },
+            
+            // 食品货物 (基础价格 2-4)
+            { id: 'rice', name: '稻米', basePrice: 2, color: '#FFFACD', emoji: '🍚' },
+            { id: 'wine', name: '葡萄酒', basePrice: 4, color: '#8B0000', emoji: '🍷' },
+            { id: 'honey', name: '蜂蜜', basePrice: 3, color: '#FFA500', emoji: '🍯' },
+            { id: 'salt', name: '食盐', basePrice: 2, color: '#F0FFFF', emoji: '🧂' },
+            { id: 'sugar', name: '蔗糖', basePrice: 3, color: '#FFE4E1', emoji: '🍬' },
+        ],
+        
+        // 城市固定货物配置 - 每个城市有固定的8种货物和基础兑率
+        cityFixedGoods: {},
+        
+        // 当前行情 - 存储每个城市当前显示的货物和兑率
+        currentMarketRates: {},
+            
+            // 城市货物价格 (每个城市有不同的价格系数)
+            cityPrices: {},
+            
+            // 骰子配置
+            diceFaces: ['事件', '2', '2', '3', '4', '5'],
+            
+            // 事件配置
+            events: [
+                { type: 'trade', title: '商队相遇', description: '遇到友好商队愿意交易', effect: '所有货物价格+1' },
+                { type: 'trade', title: '市场波动', description: '市场出现波动', effect: '随机货物价格变化' },
+                { type: 'camel', title: '骆驼商队', description: '友好的游牧部落愿意交易', effect: '获得5两银子' },
+                { type: 'camel', title: '沙漠风暴', description: '沙漠风暴打乱行程', effect: '损失1行动力' },
+                { type: 'camel', title: '绿洲发现', description: '发现富饶绿洲', effect: '恢复1行动力' },
+                { type: 'ship', title: '海盗袭击', description: '遭遇海盗袭击', effect: '损失10两银子' },
+                { type: 'ship', title: '顺风航行', description: '顺风加快航行', effect: '额外获得1行动力' },
+                { type: 'trade', title: '税收优惠', description: '当地官员给予税收优惠', effect: '下次交易免税' },
+            ],
+        };
+
+        // ==================== 16城市固定地图配置 ====================
+        const FIXED_CITIES = [
+            // 西方区域 - 地中海东部（左上区域）
+            { id: 'constantinople', name: '君士坦丁堡', type: 'port', region: 'west', x: 0.02, y: 0.25, color: '#4a90e2' },
+            { id: 'alexandria', name: '亚历山大', type: 'port', region: 'west', x: 0.03, y: 0.55, color: '#4a90e2' },
+            { id: 'baghdad', name: '巴格达', type: 'port', region: 'west', x: 0.18, y: 0.40, color: '#4a90e2' },
+            { id: 'samarkand', name: '撒马尔罕', type: 'land', region: 'central', x: 0.35, y: 0.35, color: '#8B4513' },
+            
+            // 中亚区域 - 丝绸之路中段（中上区域）
+            { id: 'bukhara', name: '布哈拉', type: 'land', region: 'central', x: 0.45, y: 0.00, color: '#8B4513' },
+            { id: 'merv', name: '木鹿', type: 'land', region: 'central', x: 0.24, y: 0.08, color: '#8B4513' },
+            { id: 'kashgar', name: '喀什', type: 'land', region: 'central', x: 0.50, y: 0.35, color: '#8B4513' },
+            { id: 'khotan', name: '于阗', type: 'land', region: 'central', x: 0.55, y: 0.65, color: '#8B4513' },
+            
+            // 东方区域 - 东亚（右侧区域）
+            { id: 'dunhuang', name: '敦煌', type: 'land', region: 'east', x: 0.62, y: 0.28, color: '#8B4513' },
+            { id: 'chang_an', name: '长安', type: 'land', region: 'east', x: 0.75, y: 0.30, color: '#8B4513' },
+            { id: 'quanzhou', name: '泉州', type: 'port', region: 'east', x: 0.85, y: 0.60, color: '#4a90e2' },
+            { id: 'heijokyo', name: '平安京', type: 'port', region: 'east', x: 0.90, y: 0.25, color: '#4a90e2' },
+            { id: 'guangzhou', name: '广州', type: 'port', region: 'east', x: 0.72, y: 0.72, color: '#4a90e2' },
+            
+            // 海上路线城市 - 印度洋和南海（下方区域）
+            { id: 'muscat', name: '马斯喀特', type: 'port', region: 'sea', x: 0.30, y: 0.72, color: '#4a90e2' },
+            { id: 'calicut', name: '卡利卡特', type: 'port', region: 'sea', x: 0.48, y: 0.85, color: '#4a90e2' },
+            { id: 'malacca', name: '马六甲', type: 'port', region: 'sea', x: 0.68, y: 1.00, color: '#4a90e2' },
+        ];
+
+        // 固定路线配置 (陆地路线 - 黄色/棕色, 海洋路线 - 蓝色)
+        const FIXED_ROUTES = [
+            // 西方陆地路线
+            { from: 'constantinople', to: 'baghdad', type: 'land', distance: 3 },
+            { from: 'baghdad', to: 'samarkand', type: 'land', distance: 3 },
+            { from: 'baghdad', to: 'merv', type: 'land', distance: 2 },
+            { from: 'alexandria', to: 'baghdad', type: 'land', distance: 3 },
+            
+            // 中亚陆地路线
+            { from: 'samarkand', to: 'bukhara', type: 'land', distance: 2 },
+            { from: 'samarkand', to: 'kashgar', type: 'land', distance: 3 },
+            { from: 'bukhara', to: 'merv', type: 'land', distance: 3 },
+            { from: 'kashgar', to: 'khotan', type: 'land', distance: 2 },
+            { from: 'kashgar', to: 'dunhuang', type: 'land', distance: 3 },
+            
+            // 东方陆地路线
+            { from: 'dunhuang', to: 'chang_an', type: 'land', distance: 3 },
+            { from: 'chang_an', to: 'guangzhou', type: 'land', distance: 4 },
+            { from: 'chang_an', to: 'quanzhou', type: 'land', distance: 3 },
+            { from: 'dunhuang', to: 'khotan', type: 'land', distance: 3 },
+            
+            // 海上路线 (蓝色)
+            { from: 'constantinople', to: 'alexandria', type: 'sea', distance: 2 },
+            { from: 'alexandria', to: 'muscat', type: 'sea', distance: 4 },
+            { from: 'muscat', to: 'calicut', type: 'sea', distance: 3 },
+            { from: 'calicut', to: 'malacca', type: 'sea', distance: 3 },
+            { from: 'malacca', to: 'guangzhou', type: 'sea', distance: 3 },
+            { from: 'guangzhou', to: 'quanzhou', type: 'sea', distance: 2 },
+            { from: 'quanzhou', to: 'heijokyo', type: 'sea', distance: 3 },
+            { from: 'baghdad', to: 'muscat', type: 'sea', distance: 3 },
+            
+            // 额外连接 - 增加路线多样性
+            { from: 'samarkand', to: 'merv', type: 'land', distance: 2 },
+            { from: 'khotan', to: 'chang_an', type: 'land', distance: 5 },
+            { from: 'calicut', to: 'guangzhou', type: 'sea', distance: 5 },
+        ];
+
+        // ==================== 地图生成 ====================
+        function generateFixedCities() {
+            const canvas = document.getElementById('mapCanvas');
+            const padding = 80;
+            const width = canvas.width - 2 * padding;
+            const height = canvas.height - 2 * padding;
+            
+            return FIXED_CITIES.map(cityConfig => {
+                // 为城市分配特产（基于区域特色）
+                let specialtyPool;
+                if (cityConfig.region === 'west') {
+                    // 西方区域：香料、香水、黄金、珍珠
+                    specialtyPool = ['spice', 'perfume', 'gold', 'pearl'];
+                } else if (cityConfig.region === 'east') {
+                    // 东方区域：丝绸、瓷器、茶叶、漆器
+                    specialtyPool = ['silk', 'porcelain', 'tea', 'lacquer'];
+                } else if (cityConfig.region === 'central') {
+                    // 中亚区域：玉石、蜂蜜、药材、调味料
+                    specialtyPool = ['jade', 'honey', 'medicine', 'spice'];
+                } else {
+                    // 海上区域：香料、珍珠、象牙、香水
+                    specialtyPool = ['spice', 'pearl', 'ivory', 'perfume'];
+                }
+                
+                const randomSpecialty = specialtyPool[Math.floor(Math.random() * specialtyPool.length)];
+                
+                return {
+                    id: cityConfig.id,
+                    name: cityConfig.name,
+                    x: padding + cityConfig.x * width,
+                    y: padding + cityConfig.y * height,
+                    type: cityConfig.type,
+                    color: cityConfig.color,
+                    priceFactor: 0.8 + Math.random() * 0.4, // 价格系数 0.8-1.2
+                    specialty: randomSpecialty,
+                    tradeRouteStack: null,
+                    region: cityConfig.region,
+                };
+            });
+        }
+
+        // 线段相交检测函数
+        function doLinesIntersect(p1, p2, p3, p4) {
+            // 使用向量叉积判断两条线段是否相交
+            const d1 = direction(p3, p4, p1);
+            const d2 = direction(p3, p4, p2);
+            const d3 = direction(p1, p2, p3);
+            const d4 = direction(p1, p2, p4);
+
+            if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
+                ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) {
+                return true;
+            }
+
+            if (d1 === 0 && onSegment(p3, p4, p1)) return true;
+            if (d2 === 0 && onSegment(p3, p4, p2)) return true;
+            if (d3 === 0 && onSegment(p1, p2, p3)) return true;
+            if (d4 === 0 && onSegment(p1, p2, p4)) return true;
+
+            return false;
+        }
+
+        function direction(a, b, c) {
+            return (c.x - a.x) * (b.y - a.y) - (b.x - a.x) * (c.y - a.y);
+        }
+
+        function onSegment(a, b, c) {
+            return Math.min(a.x, b.x) <= c.x && c.x <= Math.max(a.x, b.x) &&
+                   Math.min(a.y, b.y) <= c.y && c.y <= Math.max(a.y, b.y);
+        }
+
+        // 检查新连接是否与现有连接相交
+        function wouldIntersectExisting(cityA, cityB, existingConnections, cities) {
+            for (const conn of existingConnections) {
+                const cityC = cities.find(c => c.id === conn.from);
+                const cityD = cities.find(c => c.id === conn.to);
+                
+                if (!cityC || !cityD) continue;
+                
+                // 忽略共享端点的连接（它们在端点处相交是正常的）
+                if (cityA.id === cityC.id || cityA.id === cityD.id || 
+                    cityB.id === cityC.id || cityB.id === cityD.id) {
+                    continue;
+                }
+                
+                if (doLinesIntersect(cityA, cityB, cityC, cityD)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // ==================== 固定地图路线生成 ====================
+        function generateFixedGridsAndConnections(cities) {
+            const grids = [];
+            const connections = [];
+            
+            // 为每个固定路线创建连接和格子
+            FIXED_ROUTES.forEach(route => {
+                const fromCity = cities.find(c => c.id === route.from);
+                const toCity = cities.find(c => c.id === route.to);
+                
+                if (!fromCity || !toCity) {
+                    console.warn(`路线 ${route.from} -> ${route.to} 找不到对应城市`);
+                    return;
+                }
+                
+                const distance = route.distance || 3;
+                const connection = {
+                    from: route.from,
+                    to: route.to,
+                    grids: [],
+                    distance: distance,
+                    type: route.type, // 'land' 或 'sea'
+                };
+                
+                // 在连接线上生成格子
+                for (let i = 1; i <= distance; i++) {
+                    const t = i / (distance + 1);
+                    const gridX = fromCity.x + (toCity.x - fromCity.x) * t;
+                    const gridY = fromCity.y + (toCity.y - fromCity.y) * t;
+                    
+                    const gridId = `grid-${route.from}-${route.to}-${i}`;
+                    const grid = {
+                        id: gridId,
+                        x: gridX,
+                        y: gridY,
+                        connection: connection,
+                        position: i,
+                        fromCity: fromCity,
+                        toCity: toCity,
+                        routeType: route.type,
+                    };
+                    
+                    grids.push(grid);
+                    connection.grids.push(gridId);
+                }
+                
+                connections.push(connection);
+            });
+            
+            // 建立城市间的连接关系（用于导航）
+            cities.forEach(city => {
+                city.connectedRoutes = connections.filter(conn => 
+                    conn.from === city.id || conn.to === city.id
+                );
+            });
+            
+            return { grids, connections };
+        }
+
+        function initializeCityPrices() {
+            // 为每个城市初始化货物价格
+            gameState.map.cities.forEach(city => {
+                gameState.cityPrices[city.id] = {};
+                
+                gameState.cargoTypes.forEach(cargo => {
+                    // 基础价格 * 城市价格系数 * 随机波动
+                    let price = Math.round(cargo.basePrice * city.priceFactor * (0.9 + Math.random() * 0.2));
+                    
+                    // 如果是特产，价格更高
+                    if (city.specialty === cargo.id) {
+                        price = Math.round(price * 1.5);
+                    }
+                    
+                    // 确保价格在合理范围内 (1-10两)
+                    price = Math.max(1, Math.min(10, price));
+                    
+                    gameState.cityPrices[city.id][cargo.id] = price;
+                });
+            });
+        }
+
+        // 初始化城市固定货物
+        function initializeCityFixedGoods() {
+            gameState.map.cities.forEach(city => {
+                // 根据城市区域选择8种固定货物（包括白银）
+                let goodsPool = [];
+                
+                if (city.region === 'west') {
+                    // 西方区域：香料、香水、玻璃、地毯、黄金、珍珠、象牙、青铜器
+                    goodsPool = ['spice', 'perfume', 'gold', 'pearl', 'ivory', 'bronze', 'incense', 'wine'];
+                } else if (city.region === 'central') {
+                    // 中亚区域：玉石、地毯、蜂蜜、药材、调味料、食盐、蔗糖、稻米
+                    goodsPool = ['jade', 'honey', 'medicine', 'spice', 'salt', 'sugar', 'rice', 'cotton'];
+                } else if (city.region === 'east') {
+                    // 东方区域：丝绸、瓷器、茶叶、漆器、纸张、棉花、葡萄酒、蜂蜜
+                    goodsPool = ['silk', 'porcelain', 'tea', 'lacquer', 'paper', 'cotton', 'wine', 'honey'];
+                } else {
+                    // 海上区域：香料、珍珠、象牙、香水、调味料、药材、蔗糖、食盐
+                    goodsPool = ['spice', 'pearl', 'ivory', 'perfume', 'spice', 'medicine', 'sugar', 'salt'];
+                }
+                
+                // 确保货物池有8种货物
+                if (goodsPool.length < 8) {
+                    // 补充其他货物
+                    const allGoods = gameState.cargoTypes.map(c => c.id);
+                    while (goodsPool.length < 8) {
+                        const randomGood = allGoods[Math.floor(Math.random() * allGoods.length)];
+                        if (!goodsPool.includes(randomGood)) {
+                            goodsPool.push(randomGood);
+                        }
+                    }
+                }
+                
+                // 为每种货物分配基础兑率（1-5），包括白银
+                const fixedGoods = {};
+                
+                // 首先为普通货物分配基础兑率
+                goodsPool.forEach(goodId => {
+                    // 基础兑率：根据货物基础价格决定，高价值货物兑率低，低价值货物兑率高
+                    const cargo = gameState.cargoTypes.find(c => c.id === goodId);
+                    if (cargo) {
+                        // 基础兑率：基础价格越高，兑率越低（1-5范围）
+                        let baseRate = Math.max(1, Math.min(5, Math.round(6 - cargo.basePrice / 2)));
+                        // 添加随机波动
+                        baseRate = Math.max(1, Math.min(5, baseRate + Math.floor(Math.random() * 3) - 1));
+                        fixedGoods[goodId] = baseRate;
+                    }
+                });
+                
+                // 为白银分配基础兑率（1-5）
+                // 白银作为货币基准，通常兑率较低，但也可以浮动
+                const silverBaseRate = Math.max(1, Math.min(5, 2 + Math.floor(Math.random() * 3) - 1)); // 1-5
+                fixedGoods['silver'] = silverBaseRate;
+                
+                gameState.cityFixedGoods[city.id] = fixedGoods;
+                
+                // 初始化当前行情
+                refreshCityMarket(city.id);
+            });
+        }
+
+        function createTradeCard(color) {
+            // 从所有19种货物中随机选择
+            const goods = gameState.cargoTypes[Math.floor(Math.random() * gameState.cargoTypes.length)].id;
+            const ratio = 1 + Math.floor(Math.random() * 3); // 1-3
+            return { color, goods, ratio };
+        }
+
+        function generateInitialTradeCards() {
+            const colors = ['#4a90e2', '#8B4513'];
+            const cards = [];
+            for (let i = 0; i < 4; i++) {
+                cards.push(createTradeCard(colors[i % colors.length]));
+            }
+            return cards;
+        }
+
+        function getTopTradeCard(city) {
+            if (!city || !city.tradeRouteStack || city.tradeRouteStack.length === 0) return null;
+            return city.tradeRouteStack[city.tradeRouteStack.length - 1];
+        }
+
+        // ==================== 地图渲染 ====================
+        function initMap() {
+            const canvas = document.getElementById('mapCanvas');
+            const container = document.querySelector('.map-container');
+            
+            // 设置画布大小
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            
+            // 生成16个固定城市
+            gameState.map.cities = generateFixedCities();
+            
+            // 使用固定路线生成格子和连接
+            const { grids, connections } = generateFixedGridsAndConnections(gameState.map.cities);
+            gameState.map.grids = grids;
+            gameState.map.connections = connections;
+            
+            // 初始化城市价格
+            initializeCityPrices();
+            
+            // 初始化城市固定货物和行情
+            initializeCityFixedGoods();
+            
+            // 设置玩家起始位置（随机选择16个城市之一）
+            const startCityIndex = Math.floor(Math.random() * gameState.map.cities.length);
+            const startCity = gameState.map.cities[startCityIndex];
+            gameState.player.position = startCity.id;
+            gameState.player.positionType = 'city';
+            gameState.player.tradeCards = generateInitialTradeCards();
+            resetTradeSelection();
+
+            // 初始渲染
+            renderMap();
+            renderGridMarkers();
+            
+            // 更新UI
+            updateUI();
+            updateMarketDisplay();
+            updateCargoHoldDisplay();
+            
+            // 添加日志
+            addLog('🏛️ 16城市丝绸之路地图生成完成！', 'system');
+            addLog(`起始位置: ${startCity.name}`, 'system');
+            addLog(`起始资金: ${gameState.player.silver}两`, 'system');
+            addLog('货物交易系统已启用', 'system');
+        }
+
+        function renderMap() {
+            const canvas = document.getElementById('mapCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // 清除画布
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // 应用变换
+            ctx.save();
+            ctx.translate(gameState.map.offsetX, gameState.map.offsetY);
+            ctx.scale(gameState.map.scale, gameState.map.scale);
+            
+            // 绘制连接线
+            drawConnections(ctx);
+            
+            // 绘制格子
+            drawGrids(ctx);
+            
+            // 绘制城市
+            drawCities(ctx);
+            
+            // 绘制玩家位置
+            drawPlayer(ctx);
+            
+            ctx.restore();
+        }
+
+        function drawConnections(ctx) {
+            gameState.map.connections.forEach(connection => {
+                const fromCity = getCityById(connection.from);
+                const toCity = getCityById(connection.to);
+                
+                if (!fromCity || !toCity) return;
+                
+                // 绘制连接线
+                ctx.beginPath();
+                ctx.moveTo(fromCity.x, fromCity.y);
+                ctx.lineTo(toCity.x, toCity.y);
+                
+                // 设置线条样式
+                const isSeaRoute = fromCity.type === 'port' && toCity.type === 'port';
+                ctx.strokeStyle = isSeaRoute ? '#4a90e2' : '#8B4513';
+                ctx.lineWidth = 2;
+                ctx.setLineDash(isSeaRoute ? [5, 5] : []);
+                ctx.stroke();
+                
+                // 绘制距离标签
+                const midX = (fromCity.x + toCity.x) / 2;
+                const midY = (fromCity.y + toCity.y) / 2;
+                
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '12px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(`${connection.distance}格`, midX, midY);
+            });
+        }
+
+        function drawGrids(ctx) {
+            gameState.map.grids.forEach(grid => {
+                // 绘制格子点
+                ctx.beginPath();
+                ctx.arc(grid.x, grid.y, 6, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+                ctx.fill();
+                
+                // 绘制格子边框
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                
+                // 如果是可到达的格子，绘制绿色圆圈包围
+                if (isGridReachable(grid.id)) {
+                    ctx.beginPath();
+                    ctx.arc(grid.x, grid.y, 15, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#4caf50';
+                    ctx.lineWidth = 3;
+                    ctx.setLineDash([5, 3]);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+            });
+        }
+
+        function drawCities(ctx) {
+            const citySize = 24; // 城市方块大小（半径）
+            
+            gameState.map.cities.forEach(city => {
+                // 如果是可到达的城市，绘制绿色方框包围
+                if (isCityReachable(city.id)) {
+                    ctx.strokeStyle = '#4caf50';
+                    ctx.lineWidth = 4;
+                    ctx.setLineDash([8, 4]);
+                    ctx.strokeRect(city.x - citySize - 6, city.y - citySize - 6, (citySize + 6) * 2, (citySize + 6) * 2);
+                    ctx.setLineDash([]);
+                }
+                
+                // 绘制城市方块（圆角矩形）
+                const cornerRadius = 6;
+                ctx.beginPath();
+                ctx.roundRect(city.x - citySize, city.y - citySize, citySize * 2, citySize * 2, cornerRadius);
+                ctx.fillStyle = city.color + 'CC';
+                ctx.fill();
+                
+                // 绘制城市边框
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                // 绘制城市名称（在方块下方）
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 12px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'top';
+                ctx.fillText(city.name, city.x, city.y + citySize + 6);
+                
+                // 绘制城市类型标识（港口/内陆）
+                ctx.font = '10px Arial';
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.textBaseline = 'bottom';
+                const typeText = city.type === 'port' ? '🚢' : '🐫';
+                ctx.fillText(typeText, city.x, city.y - citySize - 4);
+            });
+        }
+
+        function drawPlayer(ctx) {
+            const currentPos = getCurrentPosition();
+            if (!currentPos) return;
+            
+            // 计算玩家图标位置
+            let playerX = currentPos.x;
+            let playerY = currentPos.y;
+            
+            // 如果玩家在城市，将图标显示在城市上方
+            if (gameState.player.positionType === 'city') {
+                playerY = currentPos.y - 35; // 在城市上方35像素
+            }
+            
+            // 绘制玩家标记
+            ctx.beginPath();
+            ctx.arc(playerX, playerY, 15, 0, Math.PI * 2);
+            ctx.fillStyle = '#FFD700CC';
+            ctx.fill();
+            
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            // 绘制玩家图标
+            ctx.font = '16px Arial';
+            ctx.fillStyle = '#000000';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('👤', playerX, playerY);
+            
+            // 如果玩家有货物，绘制货物数量
+            const totalCargo = getTotalCargoAmount();
+            if (totalCargo > 0) {
+                ctx.font = '12px Arial';
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillText(`${totalCargo}`, playerX, playerY - 25);
+            }
+            
+            // 如果玩家在城市，绘制一条连接线到城市中心
+            if (gameState.player.positionType === 'city') {
+                ctx.beginPath();
+                ctx.moveTo(playerX, playerY + 15);
+                ctx.lineTo(currentPos.x, currentPos.y - 20);
+                ctx.strokeStyle = '#FFD700';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([5, 3]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+        }
+
+        function renderGridMarkers() {
+            const markersContainer = document.getElementById('gridMarkers');
+            markersContainer.innerHTML = '';
+            
+            gameState.map.grids.forEach(grid => {
+                const marker = document.createElement('div');
+                marker.className = 'grid-marker';
+                marker.id = `marker-${grid.id}`;
+                marker.dataset.gridId = grid.id;
+                
+                const screenPos = worldToScreen(grid.x, grid.y);
+                marker.style.left = `${screenPos.x}px`;
+                marker.style.top = `${screenPos.y}px`;
+                
+                if (gameState.player.position === grid.id) {
+                    marker.classList.add('player');
+                }
+                
+                marker.onclick = () => selectGrid(grid.id);
+                markersContainer.appendChild(marker);
+            });
+            
+        }
+
+
+        function selectCity(cityId) {
+            const city = getCityById(cityId);
+            if (!city) return;
+
+            const moveCost = getLeastCostTo('city', cityId);
+            addLog(`计算移动成本：${getLocationName(gameState.player.position, gameState.player.positionType)} -> ${city.name} = ${moveCost}`, 'system');
+            if (moveCost === Infinity) {
+                addLog(`${city.name} 目前不可达`, 'error');
+                return;
+            }
+
+            if (gameState.player.actionPoints < moveCost) {
+                addLog(`行动力不足！需要 ${moveCost} 点移动到 ${city.name}，当前只有 ${gameState.player.actionPoints} 点`, 'error');
+                return;
+            }
+
+            if (moveCost > 0) {
+                consumeAllMovement();
+            }
+
+            gameState.player.position = city.id;
+            gameState.player.positionType = 'city';
+            gameState.player.isMoving = false;
+
+            renderMap();
+            renderGridMarkers();
+            updateGridMarkersPosition();
+            updateMoveControls();
+
+            // 移动到城市后立即刷新行情
+            updateMarketDisplay();
+            updateCargoHoldDisplay();
+
+            if (moveCost > 0) {
+                addLog(`移动到 ${city.name}，本回合已移动，消耗所有行动力`, 'move');
+            } else {
+                addLog(`你已经在 ${city.name} 了`, 'system');
+            }
+        }
+
+        // ==================== 货物系统 ====================
+        function getCargoCounts() {
+            return gameState.player.cargo.reduce((counts, item) => {
+                counts[item.type] = (counts[item.type] || 0) + 1;
+                return counts;
+            }, {});
+        }
+
+        function getDistinctCargoTypesCount() {
+            return Object.keys(getCargoCounts()).length;
+        }
+
+        function canAddCargoType(type) {
+            const counts = getCargoCounts();
+            if (counts[type]) return true;
+            return getDistinctCargoTypesCount() < 4;
+        }
+
+        function addCargo(type, buyPrice = 0) {
+            if (!canAddCargoType(type)) {
+                return false;
+            }
+            gameState.player.cargo.push({ type, buyPrice, buyCity: gameState.player.position, buyTurn: gameState.player.turn });
+            return true;
+        }
+
+        function removeCargo(type, quantity = 1) {
+            let removed = 0;
+            gameState.player.cargo = gameState.player.cargo.filter(item => {
+                if (removed < quantity && item.type === type) {
+                    removed++;
+                    return false;
+                }
+                return true;
+            });
+            return removed;
+        }
+
+        function getTotalCargoAmount() {
+            return Object.values(getCargoCounts()).reduce((sum, v) => sum + v, 0);
+        }
+
+        function buyCargo() {
+            if (gameState.player.positionType !== 'city') {
+                addLog('只能在城市购买货物', 'error');
+                return;
+            }
+            const currentCity = getCityById(gameState.player.position);
+            if (!currentCity) return;
+
+            const availableCargoTypes = gameState.cargoTypes.filter(cargo => canAddCargoType(cargo.id));
+            if (availableCargoTypes.length === 0) {
+                addLog('仓库已满四种不同货物', 'error');
+                return;
+            }
+
+            const cargoType = availableCargoTypes[Math.floor(Math.random() * availableCargoTypes.length)];
+            const buyPrice = gameState.cityPrices[gameState.player.position][cargoType.id];
+            if (gameState.player.silver < buyPrice) {
+                addLog(`银两不足！需要 ${buyPrice} 两`, 'error');
+                return;
+            }
+            gameState.player.silver -= buyPrice;
+            addCargo(cargoType.id, buyPrice);
+
+            updateUI();
+            addLog(`购买 ${cargoType.name} x1，花费 ${buyPrice} 两`, 'trade');
+        }
+
+        function sellCargo() {
+            if (gameState.player.positionType !== 'city') {
+                addLog('只能在城市出售货物', 'error');
+                return;
+            }
+            const cargoCounts = getCargoCounts();
+            const typeKeys = Object.keys(cargoCounts);
+            if (typeKeys.length === 0) {
+                addLog('没有货物可出售', 'error');
+                return;
+            }
+            const toSellType = typeKeys[0];
+            const sellPrice = gameState.cityPrices[gameState.player.position][toSellType];
+            removeCargo(toSellType, 1);
+            gameState.player.silver += sellPrice;
+            updateUI();
+            addLog(`出售 ${toSellType} x1，获得 ${sellPrice} 两`, 'trade');
+        }
+
+        function viewMarket() {
+            // 只能在城市查看市场
+            if (gameState.player.positionType !== 'city') {
+                addLog('只能在城市查看市场', 'error');
+                return;
+            }
+            
+            const currentCity = getCityById(gameState.player.position);
+            if (!currentCity) return;
+            
+            let marketInfo = `🏪 ${currentCity.name} 市场价格:\n`;
+            
+            gameState.cargoTypes.forEach(cargo => {
+                const price = gameState.cityPrices[gameState.player.position][cargo.id];
+                const isSpecialty = currentCity.specialty === cargo.id;
+                
+                marketInfo += `${cargo.emoji} ${cargo.name}: ${price}两`;
+                if (isSpecialty) marketInfo += ' ⭐特产';
+                marketInfo += '\n';
+            });
+            
+            alert(marketInfo);
+            addLog(`查看了 ${currentCity.name} 的市场价格`, 'system');
+        }
+
+        // ==================== 游戏逻辑 ====================
+        function getCityById(cityId) {
+            return gameState.map.cities.find(city => city.id === cityId);
+        }
+
+        function getGridById(gridId) {
+            return gameState.map.grids.find(grid => grid.id === gridId);
+        }
+
+        function getCurrentPosition() {
+            if (gameState.player.positionType === 'city') {
+                return getCityById(gameState.player.position);
+            } else {
+                return getGridById(gameState.player.position);
+            }
+        }
+
+        function getLocationName(locationId, locationType) {
+            if (locationType === 'city') {
+                const city = getCityById(locationId);
+                return city ? `${city.name} (${city.type === 'port' ? '港口' : '内陆'})` : '未知城市';
+            } else {
+                const grid = getGridById(locationId);
+                if (!grid) return '未知格子';
+                
+                const fromCity = getCityById(grid.fromCity.id);
+                const toCity = getCityById(grid.toCity.id);
+                return `格子 ${grid.position} (${fromCity.name} → ${toCity.name})`;
+            }
+        }
+
+        function getGridMoveCost(grid, fromType, fromId) {
+            if (!grid || !grid.connection) return Infinity;
+            const totalGrids = grid.connection.grids.length;
+
+            if (fromType === 'city') {
+                if (grid.connection.from === fromId) {
+                    return grid.position;
+                }
+                if (grid.connection.to === fromId) {
+                    return totalGrids + 1 - grid.position;
+                }
+                return Infinity;
+            }
+
+            const playerGrid = getGridById(fromId);
+            if (!playerGrid || playerGrid.connection !== grid.connection) return Infinity;
+            return Math.abs(grid.position - playerGrid.position);
+        }
+
+        function getCityMoveCost(cityId, fromType, fromId) {
+            if (fromType === 'city') {
+                if (cityId === fromId) return 0;
+                const conn = gameState.map.connections.find(c =>
+                    (c.from === cityId && c.to === fromId) ||
+                    (c.to === cityId && c.from === fromId)
+                );
+                if (!conn) return Infinity;
+                return conn.grids.length + 1;
+            }
+
+            const playerGrid = getGridById(fromId);
+            if (!playerGrid || !playerGrid.connection) return Infinity;
+            if (playerGrid.connection.from === cityId) {
+                return playerGrid.position;
+            }
+            if (playerGrid.connection.to === cityId) {
+                return playerGrid.connection.grids.length + 1 - playerGrid.position;
+            }
+            return Infinity;
+        }
+
+        function getRouteType(connection) {
+            if (!connection) return 'land';
+            const fromCity = getCityById(connection.from);
+            const toCity = getCityById(connection.to);
+            if (!fromCity || !toCity) return 'land';
+            return fromCity.type === 'port' && toCity.type === 'port' ? 'sea' : 'land';
+        }
+
+        function isRouteAllowed(routeType) {
+            if (gameState.player.mode === 'camel') {
+                return routeType === 'land';
+            }
+            if (gameState.player.mode === 'ship') {
+                return routeType === 'sea';
+            }
+            return true;
+        }
+
+        function canSwitchMode() {
+            if (gameState.player.positionType !== 'city') return false;
+            const city = getCityById(gameState.player.position);
+            return city && city.type === 'port';
+        }
+
+        function toggleMode() {
+            if (!canSwitchMode()) {
+                addLog('只有在港口城市才能切换形态', 'error');
+                return;
+            }
+            gameState.player.mode = gameState.player.mode === 'camel' ? 'ship' : 'camel';
+            addLog(`已切换为 ${gameState.player.mode === 'camel' ? '骆驼形态' : '帆船形态'}`, 'system');
+            updateUI();
+            renderMap();
+        }
+
+        function getNeighbors(nodeType, nodeId) {
+            if (nodeType === 'city') {
+                const city = getCityById(nodeId);
+                if (!city) return [];
+                const neighbors = [];
+                // 城市到城市
+                gameState.map.connections.forEach(conn => {
+                    if (conn.from === nodeId || conn.to === nodeId) {
+                        const routeType = getRouteType(conn);
+                        if (!isRouteAllowed(routeType)) return;
+                        const otherCityId = conn.from === nodeId ? conn.to : conn.from;
+                        neighbors.push({ type: 'city', id: otherCityId, cost: conn.grids.length + 1 });
+                    }
+                });
+                // 城市到格子
+                gameState.map.grids.forEach(grid => {
+                    const routeType = getRouteType(grid.connection);
+                    if (!isRouteAllowed(routeType)) return;
+                    if (grid.connection.from === nodeId) {
+                        neighbors.push({ type: 'grid', id: grid.id, cost: grid.position });
+                    }
+                    if (grid.connection.to === nodeId) {
+                        neighbors.push({ type: 'grid', id: grid.id, cost: grid.connection.grids.length + 1 - grid.position });
+                    }
+                });
+                return neighbors;
+            }
+
+            if (nodeType === 'grid') {
+                const grid = getGridById(nodeId);
+                if (!grid || !grid.connection) return [];
+                const routeType = getRouteType(grid.connection);
+                if (!isRouteAllowed(routeType)) return [];
+                const neighbors = [];
+                // 同连接格子步进
+                gameState.map.grids.forEach(other => {
+                    if (other.connection === grid.connection && other.id !== grid.id) {
+                        neighbors.push({
+                            type: 'grid',
+                            id: other.id,
+                            cost: Math.abs(other.position - grid.position)
+                        });
+                    }
+                });
+                // 格子到城市
+                neighbors.push({ type: 'city', id: grid.connection.from, cost: grid.position });
+                neighbors.push({ type: 'city', id: grid.connection.to, cost: grid.connection.grids.length + 1 - grid.position });
+                return neighbors;
+            }
+
+            return [];
+        }
+
+        function getLeastCostTo(targetType, targetId) {
+            const startType = gameState.player.positionType;
+            const startId = gameState.player.position;
+            if (!startType || !startId) return Infinity;
+            if (startType === targetType && startId === targetId) return 0;
+
+            const dist = new Map();
+            const frontier = [{ type: startType, id: startId, cost: 0 }];
+            const key = (t, i) => `${t}:${i}`;
+            dist.set(key(startType, startId), 0);
+
+            while (frontier.length) {
+                frontier.sort((a, b) => a.cost - b.cost);
+                const curr = frontier.shift();
+                const currKey = key(curr.type, curr.id);
+                if (curr.cost > dist.get(currKey)) continue;
+
+                if (curr.type === targetType && curr.id === targetId) return curr.cost;
+
+                const neighbors = getNeighbors(curr.type, curr.id);
+                for (const n of neighbors) {
+                    const nextCost = curr.cost + n.cost;
+                    const nextKey = key(n.type, n.id);
+                    if (!dist.has(nextKey) || nextCost < dist.get(nextKey)) {
+                        dist.set(nextKey, nextCost);
+                        frontier.push({ type: n.type, id: n.id, cost: nextCost });
+                    }
+                }
+            }
+
+            return Infinity;
+        }
+
+        function isGridReachable(gridId) {
+            const grid = getGridById(gridId);
+            if (!grid) return false;
+            if (gameState.player.actionPoints < 1) return false;
+
+            const cost = getLeastCostTo('grid', gridId);
+            return cost <= gameState.player.actionPoints;
+        }
+
+        function isCityReachable(cityId) {
+            if (gameState.player.actionPoints < 1) return false;
+            const cost = getLeastCostTo('city', cityId);
+            return cost <= gameState.player.actionPoints;
+        }
+
+        function consumeAllMovement() {
+            gameState.player.actionPoints = 0;
+            gameState.player.maxActionPoints = 0;
+            gameState.player.isMoving = false;
+            updateUI();
+            updateMoveControls();
+        }
+
+        function selectGrid(gridId) {
+            if (!isGridReachable(gridId)) return;
+            
+            const grid = getGridById(gridId);
+            if (!grid) return;
+            
+            if (gameState.player.actionPoints < 1) {
+                addLog(`行动力不足！需要至少1点移动`, 'error');
+                return;
+            }
+
+            gameState.player.position = gridId;
+            gameState.player.positionType = 'grid';
+            consumeAllMovement();
+            
+            renderMap();
+            renderGridMarkers();
+            updateGridMarkersPosition();
+
+            const fromName = getLocationName(gameState.player.position, gameState.player.positionType);
+            addLog(`移动到 ${fromName}，本回合已移动，消耗所有行动力`, 'move');
+        }
+
+        function moveOneStep() {
+            const reachableGrids = gameState.map.grids.filter(grid => isGridReachable(grid.id));
+            
+            if (reachableGrids.length === 0) {
+                addLog('没有可移动的格子', 'error');
+                return;
+            }
+            
+            const randomGrid = reachableGrids[Math.floor(Math.random() * reachableGrids.length)];
+            selectGrid(randomGrid.id);
+        }
+
+        function moveToCity() {
+            if (gameState.player.positionType === 'city') {
+                addLog('你已经在城市上了', 'system');
+                return;
+            }
+
+            const currentGrid = getGridById(gameState.player.position);
+            if (!currentGrid) {
+                addLog('当前不在格子上，无法移动到城市', 'error');
+                return;
+            }
+
+            const fromCityId = currentGrid.connection.from;
+            const toCityId = currentGrid.connection.to;
+            const costFrom = getCityMoveCost(fromCityId, 'grid', currentGrid.id);
+            const costTo = getCityMoveCost(toCityId, 'grid', currentGrid.id);
+
+            let targetCityId = fromCityId;
+            let moveCost = costFrom;
+            if (costTo < moveCost) {
+                targetCityId = toCityId;
+                moveCost = costTo;
+            }
+
+            if (moveCost === Infinity || gameState.player.actionPoints < moveCost) {
+                addLog(`行动力不足！需要 ${moveCost} 点，但只有 ${gameState.player.actionPoints} 点`, 'error');
+                return;
+            }
+
+            gameState.player.position = targetCityId;
+            gameState.player.positionType = 'city';
+            consumeAllMovement();
+
+            renderMap();
+            renderGridMarkers();
+            updateGridMarkersPosition();
+
+            const city = getCityById(targetCityId);
+            addLog(`移动到 ${city.name}，本回合已移动，消耗所有行动力`, 'move');
+
+        }
+
+        function cancelMove() {
+            gameState.player.isMoving = false;
+            gameState.player.selectedPath = null;
+            
+            updateMoveControls();
+            
+            addLog('移动已取消', 'system');
+        }
+
+        function rollDice() {
+            const diceElement = document.getElementById('diceElement');
+            
+            if (diceElement.classList.contains('rolling')) return;
+            
+            diceElement.classList.add('rolling');
+            diceElement.textContent = '骰子';
+            
+            setTimeout(() => {
+                const randomIndex = Math.floor(Math.random() * gameState.diceFaces.length);
+                const result = gameState.diceFaces[randomIndex];
+                
+                diceElement.classList.remove('rolling');
+                diceElement.textContent = result;
+                
+                if (result === '事件') {
+                    diceElement.classList.add('event');
+                } else {
+                    diceElement.classList.remove('event');
+                }
+                
+                if (result === '事件') {
+                    const randomEventIndex = Math.floor(Math.random() * gameState.events.length);
+                    const event = gameState.events[randomEventIndex];
+                    
+                    addLog(`🎲 投出: ${result} - ${event.title}`, 'event');
+                    addLog(`📖 ${event.description}`, 'event');
+                    addLog(`⚡ 效果: ${event.effect}`, 'event');
+                    
+                    showEventDialog(event.title, event.description, event.effect, event);
+                } else {
+                    const actionPoints = parseInt(result);
+                    gameState.player.actionPoints = actionPoints;
+                    gameState.player.maxActionPoints = actionPoints;
+                    
+                    addLog(`🎲 投出: ${result} - 获得 ${actionPoints} 点行动力`, 'system');
+                    addLog(`💪 本回合可以移动 ${actionPoints} 格`, 'system');
+                    
+                }
+                
+                updateUI();
+                updateMoveControls();
+                renderMap();
+            }, 1000);
+        }
+
+        function applyEventEffect(event) {
+            switch (event.effect) {
+                case '获得5两银子':
+                    gameState.player.silver += 5;
+                    addLog(`💰 获得5两银子，当前: ${gameState.player.silver}两`, 'event');
+                    break;
+                case '损失1行动力':
+                    if (gameState.player.actionPoints > 0) {
+                        gameState.player.actionPoints = Math.max(0, gameState.player.actionPoints - 1);
+                        addLog(`💨 损失1点行动力，剩余: ${gameState.player.actionPoints}点`, 'event');
+                    }
+                    break;
+                case '恢复1行动力':
+                    gameState.player.actionPoints += 1;
+                    gameState.player.maxActionPoints += 1;
+                    addLog(`💪 恢复1点行动力，当前: ${gameState.player.actionPoints}点`, 'event');
+                    break;
+                case '损失10两银子':
+                    gameState.player.silver = Math.max(0, gameState.player.silver - 10);
+                    addLog(`💸 损失10两银子，当前: ${gameState.player.silver}两`, 'event');
+                    break;
+                case '额外获得1行动力':
+                    gameState.player.actionPoints += 1;
+                    gameState.player.maxActionPoints += 1;
+                    addLog(`✨ 额外获得1点行动力，当前: ${gameState.player.actionPoints}点`, 'event');
+                    break;
+                case '所有货物价格+1':
+                    // 提高当前城市所有货物价格
+                    const currentCity = getCityById(gameState.player.position);
+                    if (currentCity && gameState.player.positionType === 'city') {
+                        Object.keys(gameState.cityPrices[gameState.player.position]).forEach(cargoId => {
+                            gameState.cityPrices[gameState.player.position][cargoId] += 1;
+                        });
+                        addLog(`📈 ${currentCity.name} 所有货物价格上涨1两`, 'event');
+                    }
+                    break;
+                case '随机货物价格变化':
+                    // 随机改变一种货物价格
+                    const currentCity2 = getCityById(gameState.player.position);
+                    if (currentCity2 && gameState.player.positionType === 'city') {
+                        const cargoTypes = Object.keys(gameState.cityPrices[gameState.player.position]);
+                        const randomCargo = cargoTypes[Math.floor(Math.random() * cargoTypes.length)];
+                        const change = Math.random() > 0.5 ? 2 : -2;
+                        gameState.cityPrices[gameState.player.position][randomCargo] += change;
+                        
+                        const cargoType = gameState.cargoTypes.find(c => c.id === randomCargo);
+                        addLog(`📊 ${cargoType.name} 价格${change > 0 ? '上涨' : '下跌'}${Math.abs(change)}两`, 'event');
+                    }
+                    break;
+                case '下次交易免税':
+                    // 标记下次交易免税（简化实现）
+                    addLog(`🎫 下次交易将享受免税优惠`, 'event');
+                    break;
+            }
+            
+            updateUI();
+            updateMoveControls();
+        }
+
+        function endTurn() {
+            if (gameState.player.actionPoints > 0) {
+                addLog(`⚠️ 还有 ${gameState.player.actionPoints} 点行动力未使用`, 'system');
+                if (!confirm(`还有 ${gameState.player.actionPoints} 点行动力未使用，确定结束回合吗？`)) {
+                    return;
+                }
+            }
+            
+            gameState.player.actionPoints = 0;
+            gameState.player.maxActionPoints = 0;
+            gameState.player.turn++;
+            gameState.player.isMoving = false;
+            gameState.player.selectedPath = null;
+            gameState.player.hasTradedThisTurn = false; // 新回合重置交易标记
+            
+            updateUI();
+            updateMoveControls();
+            
+            const diceElement = document.getElementById('diceElement');
+            
+            diceElement.textContent = '?';
+            diceElement.classList.remove('event');
+            
+            addLog(`🔄 第 ${gameState.player.turn - 1} 回合结束`, 'system');
+            addLog(`📅 开始第 ${gameState.player.turn} 回合`, 'system');
+        }
+
+        function regenerateMap() {
+            if (!confirm('重新生成地图将重置游戏进度，确定吗？')) {
+                return;
+            }
+            
+            gameState.player = {
+                position: null,
+                positionType: null,
+                actionPoints: 0,
+                maxActionPoints: 0,
+                mode: 'camel',
+                silver: 50,
+                turn: 1,
+                isMoving: false,
+                selectedPath: null,
+                cargo: [],
+                tradeCards: generateInitialTradeCards(),
+                tradeSelection: { sourceId: null, targetId: null, sourceSide: null, targetSide: null },
+            };
+            
+            gameState.map.scale = 1;
+            gameState.map.offsetX = 0;
+            gameState.map.offsetY = 0;
+            
+            initMap();
+            
+            const logContent = document.getElementById('logContent');
+            logContent.innerHTML = `
+                <div class="log-entry">地图已重新生成！</div>
+                <div class="log-entry">游戏已重置，开始新的贸易之旅。</div>
+            `;
+            
+            addLog('🎮 新游戏开始！', 'system');
+        }
+
+        function saveGame() {
+            const saveData = {
+                player: gameState.player,
+                map: {
+                    cities: gameState.map.cities,
+                    grids: gameState.map.grids,
+                    connections: gameState.map.connections,
+                    cityPrices: gameState.cityPrices,
+                },
+                timestamp: new Date().toISOString(),
+            };
+            
+            const saveString = JSON.stringify(saveData, null, 2);
+            const blob = new Blob([saveString], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `silkroad-save-${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            addLog('游戏进度已保存', 'system');
+        }
+
+        // ==================== UI更新 ====================
+        function setOptionalText(id, text) {
+            const el = document.getElementById(id);
+            if (el) el.textContent = text;
+        }
+
+        function updateUI() {
+            const modeInfo = document.getElementById('modeInfo');
+            if (modeInfo) {
+                modeInfo.textContent = `${gameState.player.mode === 'ship' ? ' 🚢 ' : ' 🐫 '}`;
+            }
+            const toggleModeBtn = document.getElementById('toggleModeBtn');
+            if (toggleModeBtn) {
+                const allowed = canSwitchMode();
+                toggleModeBtn.disabled = !allowed;
+                toggleModeBtn.textContent = gameState.player.mode === 'camel' ? '上船' : '上岸';
+                if (allowed) {
+                    toggleModeBtn.classList.remove('disabled');
+                } else {
+                    toggleModeBtn.classList.add('disabled');
+                }
+            }
+            updateMarketAndCargoHold();
+        }
+
+        function resetTradeSelection() {
+            gameState.player.tradeSelection = { sourceId: null, targetId: null, sourceSide: null, targetSide: null };
+        }
+
+        let currentMarketTarget = null;
+
+        let currentTrade = { targetId: null, sourceId: null, quantity: 0, step: 1 };
+
+        function selectTradeItem(side, itemId) {
+            const city = getCityById(gameState.player.position);
+            if (!city || gameState.player.positionType !== 'city') return;
+            if (side === 'market') {
+                currentMarketTarget = itemId;
+                showTradeMenu(itemId);
+            }
+        }
+
+        function showTradeMenu(targetId) {
+            // 检查本回合是否已交易
+            if (gameState.player.hasTradedThisTurn) {
+                addLog('本回合已交易过，无法再次交易', 'error');
+                return;
+            }
+            
+            const overlay = document.getElementById('tradeMenuOverlay');
+            const title = document.getElementById('tradeMenuTitle');
+            const buttonContainer = document.getElementById('tradeMenuButtons');
+            const quantityArea = document.getElementById('tradeQuantityArea');
+            const quantityInput = document.getElementById('tradeQuantityInput');
+            const quantityHint = document.getElementById('tradeQuantityHint');
+            const city = getCityById(gameState.player.position);
+            const marketRates = getMarketRates(city);
+            const cargoCount = getCargoCounts();
+            const targetName = targetId === 'silver' ? '白银' : (gameState.cargoTypes.find(c => c.id === targetId)?.name || targetId);
+
+            title.textContent = `兑换 → ${targetName} (兑率 ${marketRates[targetId]})`;
+            buttonContainer.innerHTML = '';
+
+            const tradable = [];
+            if (cargoCount.silver > 0) tradable.push('silver');
+            Object.keys(cargoCount).forEach(id => {
+                if (id !== 'silver' && marketRates[id] !== undefined && cargoCount[id] > 0) {
+                    tradable.push(id);
+                }
+            });
+            if (!tradable.includes('silver')) tradable.push('silver');
+
+            currentTrade = { targetId, sourceId: null, quantity: 0, step: 1 };
+            quantityArea.style.display = 'none';
+
+            tradable.forEach(sourceId => {
+                const sourceName = sourceId === 'silver' ? '白银' : (gameState.cargoTypes.find(c => c.id === sourceId)?.name || sourceId);
+                const available = sourceId === 'silver' ? gameState.player.silver : (cargoCount[sourceId] || 0);
+                const btn = document.createElement('button');
+                btn.textContent = `${sourceName} (库存 ${available})`;
+                btn.onclick = () => {
+                    selectTradeSource(sourceId, targetId, marketRates);
+                };
+                buttonContainer.appendChild(btn);
+            });
+
+            overlay.style.display = 'flex';
+        }
+
+        function selectTradeSource(sourceId, targetId, marketRates) {
+            const quantityArea = document.getElementById('tradeQuantityArea');
+            const quantityInput = document.getElementById('tradeQuantityInput');
+            const quantityHint = document.getElementById('tradeQuantityHint');
+            const tradePreview = document.getElementById('tradePreview');
+            const confirmBtn = document.getElementById('tradeConfirmBtn');
+
+            currentTrade.sourceId = sourceId;
+            currentTrade.targetId = targetId;
+            const sourceRate = marketRates[sourceId];
+            const targetRate = marketRates[targetId];
+
+            if (!sourceRate || !targetRate) {
+                addLog('该物品不在当前行情中', 'error');
+                return;
+            }
+
+            currentTrade.step = sourceRate;
+            const available = sourceId === 'silver' ? gameState.player.silver : (getCargoCounts()[sourceId] || 0);
+            if (available < sourceRate) {
+                addLog('源物品数量不足，无法交易', 'error');
+                return;
+            }
+
+            // 初始交易值为最小可交易数量（按步进）
+            currentTrade.quantity = sourceRate;
+            quantityInput.min = sourceRate;
+            quantityInput.step = sourceRate;
+            quantityInput.value = currentTrade.quantity;
+            quantityHint.textContent = `步进: ${sourceRate}，每次 +${sourceRate} / -${sourceRate}`;
+            updateTradePreview();
+            quantityArea.style.display = 'block';
+
+            document.getElementById('tradeIncrease').onclick = () => {
+                const maxAvailable = sourceId === 'silver' ? gameState.player.silver : (getCargoCounts()[sourceId] || 0);
+                const next = currentTrade.quantity + currentTrade.step;
+                if (next <= maxAvailable) {
+                    currentTrade.quantity = next;
+                    quantityInput.value = currentTrade.quantity;
+                    updateTradePreview();
+                }
+            };
+            document.getElementById('tradeDecrease').onclick = () => {
+                const next = currentTrade.quantity - currentTrade.step;
+                if (next >= currentTrade.step) {
+                    currentTrade.quantity = next;
+                    quantityInput.value = currentTrade.quantity;
+                    updateTradePreview();
+                }
+            };
+
+            quantityInput.oninput = () => {
+                let v = parseInt(quantityInput.value, 10);
+                if (Number.isNaN(v) || v < currentTrade.step) {
+                    v = currentTrade.step;
+                }
+                const maxAvailable = sourceId === 'silver' ? gameState.player.silver : (getCargoCounts()[sourceId] || 0);
+                v = Math.max(0, Math.min(maxAvailable, v));
+                v = Math.floor(v / currentTrade.step) * currentTrade.step;
+                currentTrade.quantity = v;
+                quantityInput.value = v;
+                updateTradePreview();
+            };
+
+            confirmBtn.onclick = () => {
+                addLog('确认兑换按钮触发', 'system');
+                const selectedQuantity = parseInt(quantityInput.value, 10);
+                if (!currentTrade.sourceId || !selectedQuantity || selectedQuantity <= 0) {
+                    addLog('请先选择源物品并输入有效数量', 'error');
+                    return;
+                }
+
+                confirmTrade(currentTrade.sourceId, currentTrade.targetId, selectedQuantity);
+                closeTradeMenu();
+            };
+        }
+
+        function updateTradePreview() {
+            const tradePreview = document.getElementById('tradePreview');
+            const city = getCityById(gameState.player.position);
+            if (!city || !currentTrade.sourceId || !currentTrade.targetId || !currentTrade.quantity) {
+                tradePreview.textContent = '预计获得：0';
+                return;
+            }
+            const marketRates = getMarketRates(city);
+            const sourceRate = marketRates[currentTrade.sourceId];
+            const targetRate = marketRates[currentTrade.targetId];
+            if (!sourceRate || !targetRate) {
+                tradePreview.textContent = '预计获得：0';
+                return;
+            }
+            const targetAmount = Math.floor(currentTrade.quantity * targetRate / sourceRate);
+            const targetName = currentTrade.targetId === 'silver' ? '银锭' : (gameState.cargoTypes.find(c => c.id === currentTrade.targetId)?.name || currentTrade.targetId);
+            tradePreview.textContent = `预计获得：${targetAmount}${targetName}`;
+        }
+
+        function closeTradeMenu() {
+            const overlay = document.getElementById('tradeMenuOverlay');
+            overlay.style.display = 'none';
+            currentMarketTarget = null;
+            currentTrade = { targetId: null, sourceId: null, quantity: 0, step: 1 };
+        }
+
+        function confirmTrade(sourceId, targetId, quantity) {
+            addLog('confirmTrade 调用：' + sourceId + '->' + targetId + ' 数量 ' + quantity, 'system');
+            const city = getCityById(gameState.player.position);
+            if (!city) {
+                addLog('交易失败：当前不在城市', 'error');
+                return;
+            }
+            const marketRates = getMarketRates(city);
+            if (!marketRates[targetId] || !marketRates[sourceId]) {
+                addLog('该物品不在当前行情中，无法交易', 'error');
+                return;
+            }
+
+            const sourceRate = marketRates[sourceId];
+            const targetRate = marketRates[targetId];
+            if (!sourceRate || !targetRate) {
+                addLog('无法读取兑换比率', 'error');
+                return;
+            }
+
+            const cargoCount = getCargoCounts();
+            const maxSource = sourceId === 'silver' ? gameState.player.silver : (cargoCount[sourceId] || 0);
+            if (maxSource <= 0) {
+                addLog('当前没有可用于交易的源物品', 'error');
+                return;
+            }
+
+            if (!Number.isInteger(quantity) || quantity <= 0) {
+                addLog('交易数量无效', 'error');
+                return;
+            }
+
+            const step = sourceRate;
+            let adjusted = Math.floor(quantity / step) * step;
+            adjusted = Math.max(step, adjusted);
+            adjusted = Math.min(adjusted, Math.floor(maxSource / step) * step || 0);
+            if (adjusted <= 0) {
+                addLog(`源物品不足，至少需要 ${step}`, 'error');
+                return;
+            }
+
+            const targetAmount = Math.floor(adjusted * targetRate / sourceRate);
+            if (targetAmount <= 0) {
+                addLog('数量太小，无可交易目标', 'error');
+                return;
+            }
+
+            // 扣减源物品
+            if (sourceId === 'silver') {
+                gameState.player.silver -= adjusted;
+            } else {
+                const removed = removeCargo(sourceId, adjusted);
+                if (removed < adjusted) {
+                    addLog('仓库中没有足够源货物', 'error');
+                    return;
+                }
+            }
+
+            // 添加目标物品
+            if (targetId === 'silver') {
+                gameState.player.silver += targetAmount;
+            } else {
+                const added = [];
+                while (added.length < targetAmount) {
+                    const ok = addCargo(targetId, gameState.cityPrices[city.id][targetId]);
+                    if (!ok) break;
+                    added.push(targetId);
+                }
+                if (added.length < targetAmount) {
+                    // 回滚
+                    if (sourceId === 'silver') {
+                        gameState.player.silver += adjusted;
+                    } else {
+                        for (let i = 0; i < adjusted; i++) {
+                            addCargo(sourceId, gameState.cityPrices[city.id][sourceId]);
+                        }
+                    }
+                    removeCargo(targetId, added.length);
+                    addLog('仓库空间不足，交易失败', 'error');
+                    updateUI();
+                    updateMarketDisplay();
+                    updateCargoHoldDisplay();
+                    return;
+                }
+            }
+
+            addLog(`交易完成：${adjusted}${sourceId === 'silver' ? '银锭' : sourceId} -> ${targetAmount}${targetId === 'silver' ? '银锭' : targetId}`, 'trade');
+            
+            // 标记本回合已交易
+            gameState.player.hasTradedThisTurn = true;
+            
+            // 交易完成后刷新当前城市的行情
+            refreshCityMarket(gameState.player.position);
+            
+            updateUI();
+            updateMarketAndCargoHold();
+            renderMap();
+            updateGridMarkersPosition();
+            addLog(`当前银两: ${gameState.player.silver}，货舱: ${JSON.stringify(getCargoCounts())}`, 'system');
+        }
+
+        function executeTrade(sourceId, targetId, quantity) {
+            // 保留旧函数兼容性，直接调用 confirmTrade
+            currentMarketTarget = targetId;
+            confirmTrade(sourceId, targetId);
+        }
+
+        function openCargoSaleDialog(cargoTypeId) {
+            if (gameState.player.positionType !== 'city') {
+                addLog('只能在城市中兑换', 'error');
+                return;
+            }
+            const counts = getCargoCounts();
+            const available = counts[cargoTypeId] || 0;
+            if (available <= 0) {
+                addLog('该货物不存在于货舱', 'error');
+                return;
+            }
+            const cargoType = gameState.cargoTypes.find(c => c.id === cargoTypeId);
+            const quantityStr = prompt(`输入要兑换的 ${cargoType.name} 数量 (1-${available})`, '1');
+            const quantity = parseInt(quantityStr, 10);
+            if (!Number.isInteger(quantity) || quantity < 1 || quantity > available) {
+                addLog('兑换数量不合法', 'error');
+                return;
+            }
+            removeCargo(cargoTypeId, quantity);
+            gameState.player.silver += quantity;
+            addLog(`将 ${quantity} 件 ${cargoType.name} 以 1:1 兑换为 ${quantity} 银锭`, 'trade');
+            updateUI();
+            updateMarketDisplay();
+            updateCargoHoldDisplay();
+        }
+
+        function clearAllCargo() {
+            const cargoCounts = getCargoCounts();
+            const totalCount = Object.values(cargoCounts).reduce((s, n) => s + n, 0);
+            if (totalCount === 0) {
+                addLog('仓库中没有货物可清仓', 'error');
+                return;
+            }
+
+            gameState.player.cargo = [];
+            gameState.player.silver += totalCount;
+            addLog(`清仓出售 ${totalCount} 件货物，获得 ${totalCount} 银锭`, 'trade');
+            updateUI();
+            updateMarketAndCargoHold();
+        }
+
+        function getMarketRates(city) {
+            if (!city) {
+                // 返回默认值
+                return { 'silver': '-', 'tea': '-', 'porcelain': '-', 'silk': '-' };
+            }
+            
+            // 获取当前城市的行情
+            const currentRates = gameState.currentMarketRates[city.id];
+            if (!currentRates) {
+                // 如果没有行情数据，刷新一次
+                refreshCityMarket(city.id);
+                return getMarketRates(city); // 递归调用，现在应该有数据了
+            }
+            
+            // 返回实际的行情数据，白银的兑率不再固定为1
+            return { ...currentRates };
+        }
+
+        function refreshCityMarket(cityId) {
+            const city = getCityById(cityId);
+            if (!city) return;
+
+            // 获取城市的固定货物
+            const fixedGoods = gameState.cityFixedGoods[cityId];
+            if (!fixedGoods) {
+                console.error(`城市 ${cityId} 没有固定货物配置`);
+                return;
+            }
+
+            // 从固定货物中随机选择4种货物（白银总是在第一格）
+            const fixedGoodsList = Object.keys(fixedGoods).filter(id => id !== 'silver');
+            const selectedGoods = ['silver']; // 白银总是第一个
+            
+            // 随机选择3种不同的其他货物
+            while (selectedGoods.length < 4 && selectedGoods.length <= fixedGoodsList.length) {
+                const randomIndex = Math.floor(Math.random() * fixedGoodsList.length);
+                const goodId = fixedGoodsList[randomIndex];
+                if (!selectedGoods.includes(goodId)) {
+                    selectedGoods.push(goodId);
+                }
+            }
+
+            // 为每种货物生成浮动兑率（基础兑率±2）
+            const marketRates = {};
+            selectedGoods.forEach(goodId => {
+                // 获取基础兑率
+                const baseRate = fixedGoods[goodId] || 1;
+                // 在基础兑率±2范围内浮动
+                const fluctuation = Math.floor(Math.random() * 5) - 2; // -2, -1, 0, 1, 2
+                let currentRate = baseRate + fluctuation;
+                // 确保兑率在合理范围内 (1-5)
+                currentRate = Math.max(1, Math.min(5, currentRate));
+                marketRates[goodId] = currentRate;
+            });
+
+            // 保存当前行情（使用有序对象，确保白银在第一位）
+            const orderedMarketRates = {};
+            selectedGoods.forEach(goodId => {
+                orderedMarketRates[goodId] = marketRates[goodId];
+            });
+            gameState.currentMarketRates[cityId] = orderedMarketRates;
+
+            // 记录行情变化
+            const changedGoods = selectedGoods.map(goodId => {
+                if (goodId === 'silver') return '白银';
+                const cargoType = gameState.cargoTypes.find(c => c.id === goodId);
+                return cargoType ? cargoType.name : goodId;
+            }).join('、');
+            
+            addLog(`🔄 ${city.name} 行情刷新：${changedGoods}`, 'trade');
+        }
+
+        function showEventDialog(title, description, effect, eventObj = null) {
+            const overlay = document.getElementById('eventDialogOverlay');
+            const titleEl = document.getElementById('eventDialogTitle');
+            const descEl = document.getElementById('eventDialogDescription');
+            const effectEl = document.getElementById('eventDialogEffect');
+            const okBtn = overlay.querySelector('button');
+            if (titleEl) titleEl.textContent = title;
+            if (descEl) descEl.textContent = description;
+            if (effectEl) effectEl.textContent = `效果: ${effect}`;
+            overlay.style.display = 'flex';
+
+            if (okBtn) {
+                okBtn.onclick = () => {
+                    closeEventDialog();
+                    if (eventObj) applyEventEffect(eventObj);
+                };
+            }
+        }
+
+        function closeEventDialog() {
+            const overlay = document.getElementById('eventDialogOverlay');
+            if (overlay) overlay.style.display = 'none';
+        }
+
+        function updateTradeCardUI() {
+            const city = getCityById(gameState.player.position);
+            const routeInfo = document.getElementById('routeInfo');
+            const handInfo = document.getElementById('tradeHand');
+            if (city && gameState.player.positionType === 'city') {
+                const topCard = getTopTradeCard(city);
+                if (topCard) {
+                    const cardGoods = gameState.cargoTypes.find(c => c.id === topCard.goods)?.name || topCard.goods;
+                    if (routeInfo) routeInfo.textContent = `路线主题: ${cardGoods}，比例: ${topCard.ratio}，颜色: ${topCard.color === '#4a90e2' ? '蓝' : '棕'}`;
+                } else {
+                    if (routeInfo) routeInfo.textContent = '当前城市还未开启贸易路线';
+                }
+            } else {
+                if (routeInfo) routeInfo.textContent = '当前不在城市';
+            }
+
+            if (!handInfo) return;
+            handInfo.innerHTML = '';
+            if (gameState.player.tradeCards.length === 0) {
+                handInfo.textContent = '无交易卡';
+                return;
+            }
+            gameState.player.tradeCards.forEach((card, index) => {
+                const span = document.createElement('span');
+                span.style.marginRight = '8px';
+                span.style.padding = '4px 8px';
+                span.style.border = `1px solid ${card.color}`;
+                span.style.borderRadius = '4px';
+                span.style.background = 'rgba(255,255,255,0.05)';
+                const name = gameState.cargoTypes.find(c => c.id === card.goods)?.name || card.goods;
+                span.textContent = `${name}(${card.ratio})`;
+                handInfo.appendChild(span);
+            });
+        }
+
+        function ensureCityTradeRouteOpen(city) {
+            if (!city || gameState.player.positionType !== 'city') return;
+            if (city.tradeRouteStack && city.tradeRouteStack.length > 0) return;
+
+            const routeCard = {
+                color: city.color,
+                goods: city.specialty || 'tea',
+                ratio: 2,
+            };
+            city.tradeRouteStack = [routeCard];
+            gameState.player.silver += 2;
+            addLog(`自动开启 ${city.name} 贸易路线，奖励 2 银锭`, 'trade');
+            addLog(`当前银两: ${gameState.player.silver} 两`, 'system');
+        }
+
+        function updateMarketDisplay() {
+            const city = getCityById(gameState.player.position);
+            const marketGrid = document.getElementById('marketGrid');
+            const marketHeader = document.getElementById('marketHeader');
+
+            if (city && gameState.player.positionType === 'city') {
+                ensureCityTradeRouteOpen(city);
+            }
+
+            marketGrid.innerHTML = '';
+            
+            // 获取当前城市的行情
+            const marketRates = city ? getMarketRates(city) : {};
+            
+            if (city && gameState.player.positionType === 'city') {
+                marketHeader.textContent = `当前城市: ${city.name} （行情）`;
+                
+                // 显示当前行情中的货物（最多4种，包括白银）
+                const goodsToDisplay = Object.keys(marketRates).slice(0, 4);
+                
+                goodsToDisplay.forEach(goodId => {
+                    // 获取货物信息
+                    let emoji, name;
+                    if (goodId === 'silver') {
+                        emoji = '⚪';
+                        name = '白银';
+                    } else {
+                        const cargoType = gameState.cargoTypes.find(c => c.id === goodId);
+                        emoji = cargoType ? cargoType.emoji : '📦';
+                        name = cargoType ? cargoType.name : goodId;
+                    }
+                    
+                    const rate = marketRates[goodId];
+                    
+                    const card = document.createElement('div');
+                    card.className = 'market-card';
+                    
+                    // 高亮逻辑
+                    const cargoCount = getCargoCounts();
+                    const sourceTrade = getTopTradeCard(city);
+                    const isSelectable = gameState.player.tradeSelection.sourceId && 
+                                        gameState.player.tradeSelection.sourceSide === 'cargo' && 
+                                        gameState.player.tradeSelection.sourceId === sourceTrade?.goods;
+                    
+                    if (gameState.player.tradeSelection.targetSide === 'market' && gameState.player.tradeSelection.targetId === goodId) {
+                        card.classList.add('highlight2');
+                    } else if (isSelectable && (goodId === 'silver' || goodId !== sourceTrade?.goods)) {
+                        card.classList.add('highlight1');
+                    }
+                    
+                    card.innerHTML = `<div class="item-name">${emoji} ${name}</div><div class="rate">兑率: ${rate}</div>`;
+                    card.onclick = () => { selectTradeItem('market', goodId); };
+                    
+                    if (currentMarketTarget === goodId) {
+                        card.classList.add('highlight2');
+                    }
+                    
+                    marketGrid.appendChild(card);
+                });
+                
+                // 如果货物不足4种，用空卡片补齐
+                while (marketGrid.children.length < 4) {
+                    const emptyCard = document.createElement('div');
+                    emptyCard.className = 'market-card';
+                    emptyCard.innerHTML = `<div class="item-name">📦 无行情</div><div class="rate">兑率: -</div>`;
+                    emptyCard.style.opacity = '0.5';
+                    marketGrid.appendChild(emptyCard);
+                }
+            } else {
+                marketHeader.textContent = '当前不在城市，无法获取行情';
+                
+                // 显示空行情
+                for (let i = 0; i < 4; i++) {
+                    const emptyCard = document.createElement('div');
+                    emptyCard.className = 'market-card';
+                    emptyCard.innerHTML = `<div class="item-name">📦 无行情</div><div class="rate">兑率: -</div>`;
+                    emptyCard.style.opacity = '0.5';
+                    marketGrid.appendChild(emptyCard);
+                }
+            }
+
+            updateTradeCardUI();
+        }
+
+        function updateCargoHoldDisplay() {
+            const cargoHoldList = document.getElementById('cargoHoldList');
+            const cargoSilverDisplay = document.getElementById('cargoSilverDisplay');
+            const cargoCount = getCargoCounts();
+            const distinctCount = Object.keys(cargoCount).length;
+            const totalCargo = Object.values(cargoCount).reduce((a,b)=>a+b,0);
+
+            if (cargoSilverDisplay) cargoSilverDisplay.textContent = `白银: ${gameState.player.silver} 两`;
+            cargoHoldList.innerHTML = '';
+
+            const distinctItems = Object.entries(cargoCount).map(([type, count]) => {
+                const cargoType = gameState.cargoTypes.find(c => c.id === type);
+                return { type, count, cargoType };
+            });
+
+            if (distinctItems.length === 0) {
+                const emptyItem = document.createElement('li');
+                emptyItem.className = 'cargo-hold-item empty';
+                emptyItem.textContent = '空';
+                cargoHoldList.appendChild(emptyItem);
+            } else {
+                distinctItems.slice(0, 4).forEach(itemInfo => {
+                    const item = document.createElement('li');
+                    item.className = 'cargo-hold-item';
+                    item.innerHTML = `<span class="label">${itemInfo.cargoType?.emoji || ''} ${itemInfo.cargoType?.name || itemInfo.type}</span><span class="value">x${itemInfo.count}</span>`;
+                    cargoHoldList.appendChild(item);
+                });
+            }
+
+            // 补齐到4格
+            const filled = Math.max(1, distinctItems.length);
+            for (let i = filled; i < 4; i++) {
+                const placeholder = document.createElement('li');
+                placeholder.className = 'cargo-hold-item empty';
+                placeholder.textContent = '空';
+                cargoHoldList.appendChild(placeholder);
+            }
+        }
+
+        function updateMarketAndCargoHold() {
+            updateMarketDisplay();
+            updateCargoHoldDisplay();
+        }
+
+        function updateMoveControls() {
+            const hasActionPoints = gameState.player.actionPoints > 0;
+            const isOnGrid = gameState.player.positionType === 'grid';
+            const isOnCity = gameState.player.positionType === 'city';
+            
+            const moveOneBtn = document.getElementById('moveOneBtn');
+            const moveCityBtn = document.getElementById('moveCityBtn');
+            const cancelBtn = document.getElementById('cancelBtn');
+            if (moveOneBtn) moveOneBtn.disabled = !hasActionPoints;
+            if (moveCityBtn) moveCityBtn.disabled = !hasActionPoints || !isOnGrid;
+            if (cancelBtn) cancelBtn.disabled = !gameState.player.isMoving;
+        }
+
+        function addLog(message, type = 'system') {
+            const logContent = document.getElementById('logContent');
+            const entry = document.createElement('div');
+            entry.className = `log-entry new ${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString().slice(0, 5)}] ${message}`;
+            logContent.appendChild(entry);
+            
+            setTimeout(() => entry.classList.remove('new'), 1000);
+            logContent.scrollTop = logContent.scrollHeight;
+            
+            const entries = logContent.getElementsByClassName('log-entry');
+            if (entries.length > 20) {
+                logContent.removeChild(entries[0]);
+            }
+        }
+
+        // ==================== 地图交互 ====================
+        function initMapInteractions() {
+            const canvas = document.getElementById('mapCanvas');
+            
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                
+                const zoomIntensity = 0.1;
+                const mouseX = e.clientX - canvas.getBoundingClientRect().left;
+                const mouseY = e.clientY - canvas.getBoundingClientRect().top;
+                
+                const worldX = (mouseX - gameState.map.offsetX) / gameState.map.scale;
+                const worldY = (mouseY - gameState.map.offsetY) / gameState.map.scale;
+                
+                const zoomFactor = e.deltaY > 0 ? 1 - zoomIntensity : 1 + zoomIntensity;
+                const newScale = Math.max(0.5, Math.min(3, gameState.map.scale * zoomFactor));
+                
+                gameState.map.offsetX = mouseX - worldX * newScale;
+                gameState.map.offsetY = mouseY - worldY * newScale;
+                gameState.map.scale = newScale;
+                
+                renderMap();
+                updateGridMarkersPosition();
+                addLog(`地图缩放: ${newScale.toFixed(2)}x`, 'system');
+            });
+            
+            canvas.addEventListener('mousedown', (e) => {
+                gameState.map.isDragging = true;
+                gameState.map.lastMouseX = e.clientX;
+                gameState.map.lastMouseY = e.clientY;
+                canvas.style.cursor = 'grabbing';
+            });
+            
+            canvas.addEventListener('mousemove', (e) => {
+                if (gameState.map.isDragging) {
+                    const deltaX = e.clientX - gameState.map.lastMouseX;
+                    const deltaY = e.clientY - gameState.map.lastMouseY;
+                    
+                    gameState.map.offsetX += deltaX;
+                    gameState.map.offsetY += deltaY;
+                    
+                    gameState.map.lastMouseX = e.clientX;
+                    gameState.map.lastMouseY = e.clientY;
+                    
+                    renderMap();
+                    updateGridMarkersPosition();
+                } else {
+                    // 检查鼠标是否悬停在可到达的位置上
+                    const rect = canvas.getBoundingClientRect();
+                    const mouseX = e.clientX - rect.left;
+                    const mouseY = e.clientY - rect.top;
+                    
+                    // 转换为世界坐标
+                    const worldX = (mouseX - gameState.map.offsetX) / gameState.map.scale;
+                    const worldY = (mouseY - gameState.map.offsetY) / gameState.map.scale;
+                    
+                    // 检查是否悬停在可到达的城市上
+                    const hoveredCity = gameState.map.cities.find(city => {
+                        const dx = city.x - worldX;
+                        const dy = city.y - worldY;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+                        return distance <= 30 && isCityReachable(city.id); // 城市半径20 + 10像素容差
+                    });
+                    
+                    // 检查是否悬停在可到达的格子上
+                    const hoveredGrid = gameState.map.grids.find(grid => {
+                        const dx = grid.x - worldX;
+                        const dy = grid.y - worldY;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+                        return distance <= 15 && isGridReachable(grid.id); // 格子半径6 + 9像素容差
+                    });
+                    
+                    // 设置鼠标指针样式
+                    if (hoveredCity || hoveredGrid) {
+                        canvas.style.cursor = 'pointer';
+                    } else {
+                        canvas.style.cursor = 'grab';
+                    }
+                }
+            });
+            
+            canvas.addEventListener('mouseup', (e) => {
+                gameState.map.isDragging = false;
+                canvas.style.cursor = 'grab';
+                
+                // 检查是否点击了城市或格子
+                const rect = canvas.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+                
+                // 转换为世界坐标
+                const worldX = (mouseX - gameState.map.offsetX) / gameState.map.scale;
+                const worldY = (mouseY - gameState.map.offsetY) / gameState.map.scale;
+                
+                // 查找点击的城市
+                const clickedCity = gameState.map.cities.find(city => {
+                    const dx = city.x - worldX;
+                    const dy = city.y - worldY;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    return distance <= 25; // 城市半径20 + 5像素容差
+                });
+                
+                if (clickedCity) {
+                    // 点击了城市，尝试移动或查看
+                    if (isCityReachable(clickedCity.id)) {
+                        selectCity(clickedCity.id);
+                    } else {
+                        addLog(`点击了 ${clickedCity.name}，但当前无法到达`, 'system');
+                    }
+                    return;
+                }
+                
+                // 查找点击的格子
+                const clickedGrid = gameState.map.grids.find(grid => {
+                    const dx = grid.x - worldX;
+                    const dy = grid.y - worldY;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    return distance <= 15; // 格子半径6 + 9像素容差
+                });
+                
+                if (clickedGrid) {
+                    // 点击了格子，尝试移动
+                    if (isGridReachable(clickedGrid.id)) {
+                        selectGrid(clickedGrid.id);
+                    } else {
+                        addLog(`点击了格子，但当前无法到达`, 'system');
+                    }
+                }
+            });
+            
+            canvas.addEventListener('mouseleave', () => {
+                gameState.map.isDragging = false;
+                canvas.style.cursor = 'grab';
+            });
+            
+            window.addEventListener('resize', handleResize);
+        }
+
+        function worldToScreen(worldX, worldY) {
+            return {
+                x: worldX * gameState.map.scale + gameState.map.offsetX,
+                y: worldY * gameState.map.scale + gameState.map.offsetY,
+            };
+        }
+
+        function updateGridMarkersPosition() {
+            const markers = document.querySelectorAll('.grid-marker');
+            markers.forEach(marker => {
+                const gridId = marker.dataset.gridId;
+                const grid = getGridById(gridId);
+                if (grid) {
+                    const screenPos = worldToScreen(grid.x, grid.y);
+                    marker.style.left = `${screenPos.x}px`;
+                    marker.style.top = `${screenPos.y}px`;
+                }
+            });
+        }
+
+        function handleResize() {
+            const canvas = document.getElementById('mapCanvas');
+            const container = document.querySelector('.map-container');
+            
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            
+            renderMap();
+            renderGridMarkers();
+            updateGridMarkersPosition();
+        }
+
+        // ==================== 初始化 ====================
+        window.addEventListener('load', () => {
+            initMap();
+            initMapInteractions();
+            updateMoveControls();
+            
+            addLog('丝绸之路完整贸易版加载完成！', 'system');
+            addLog('货物交易系统已启用', 'system');
+            addLog('4格仓库，每格存放1种货物', 'system');
+            addLog('城市有不同货物价格，低买高卖', 'system');
+            addLog('点击骰子开始游戏', 'system');
+        });
+
+        // 导出调试函数
+        window.gameState = gameState;
+        window.addLog = addLog;
+        window.buyCargo = buyCargo;
+        window.sellCargo = sellCargo;
+    </script>
+</body>
+</html>
