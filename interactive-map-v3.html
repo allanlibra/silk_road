@@ -569,7 +569,7 @@
             border-radius: 50%;
             transform: translate(-50%, -50%);
             pointer-events: none;
-            z-index: 5;
+            z-index: 1; /* 降低z-index，确保在Canvas之下 */
         }
         
         .grid-marker.reachable {
@@ -590,7 +590,7 @@
             box-shadow: 0 0 10px rgba(255, 215, 0, 0.8);
             width: 16px;
             height: 16px;
-            z-index: 10;
+            z-index: 2; /* 稍微提高，但仍然在Canvas之下 */
         }
         
         /* 货物标记 */
@@ -702,6 +702,23 @@
             </div>
         </div>
 
+        <!-- 玩家选择窗口 -->
+        <div id="playerSelectOverlay" class="trade-menu-overlay" style="display: flex;">
+            <div class="trade-menu" style="width: 400px;">
+                <h3>选择玩家人数</h3>
+                <div style="margin-bottom: 15px; color: #ccc; font-size: 0.9rem;">选择游戏中的玩家数量（2-4人）</div>
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 20px;">
+                    <button class="button" onclick="startGameWithPlayers(2)">2 人游戏</button>
+                    <button class="button" onclick="startGameWithPlayers(3)">3 人游戏</button>
+                    <button class="button" onclick="startGameWithPlayers(4)">4 人游戏</button>
+                    <button class="button secondary" onclick="startGameWithPlayers(1)">单人游戏</button>
+                </div>
+                <div style="color: #999; font-size: 0.8rem; text-align: center;">
+                    提示：不同颜色的玩家将在地图上显示
+                </div>
+            </div>
+        </div>
+
         <!-- 事件对话框 -->
         <div id="eventDialogOverlay" class="trade-menu-overlay" style="display: none;">
             <div class="trade-menu" style="width: 400px;">
@@ -743,22 +760,10 @@
     <script>
         // ==================== 游戏状态 ====================
         const gameState = {
-            // 玩家状态
-            player: {
-                position: null,           // 当前位置ID
-                positionType: null,       // 'city' 或 'grid'
-                actionPoints: 0,          // 当前行动力
-                maxActionPoints: 0,       // 最大行动力
-                mode: 'camel',            // 当前形态: camel 或 ship
-                silver: 50,               // 银两 (增加起始资金)
-                turn: 1,                  // 当前回合
-                isMoving: false,          // 是否正在移动
-                selectedPath: null,       // 选择的移动路径
-                cargo: [],                // 货物数组，最多4个
-                tradeCards: [],           // 手中交易卡
-                tradeSelection: { sourceId: null, targetId: null, sourceSide: null, targetSide: null },
-                hasTradedThisTurn: false, // 本回合是否已交易
-            },
+            // 多人游戏状态
+            players: [],                  // 玩家数组
+            currentPlayerIndex: 0,        // 当前活动玩家索引
+            totalTurns: 1,                // 总回合数
             
             // 地图状态
             map: {
@@ -769,6 +774,7 @@
                 offsetX: 0,               // 地图X偏移
                 offsetY: 0,               // 地图Y偏移
                 isDragging: false,        // 是否正在拖动
+                lastMouseX: 0,            // 上次鼠标X位置
                 lastMouseX: 0,            // 上次鼠标X位置
                 lastMouseY: 0,            // 上次鼠标Y位置
             },
@@ -1236,12 +1242,8 @@
             // 初始化城市固定货物和行情
             initializeCityFixedGoods();
             
-            // 设置玩家起始位置（随机选择16个城市之一）
-            const startCityIndex = Math.floor(Math.random() * gameState.map.cities.length);
-            const startCity = gameState.map.cities[startCityIndex];
-            gameState.player.position = startCity.id;
-            gameState.player.positionType = 'city';
-            gameState.player.tradeCards = generateInitialTradeCards();
+            // 注意：在多人游戏模式下，玩家起始位置在 startGameWithPlayers 函数中设置
+            // 这里只初始化地图，不设置玩家位置
             resetTradeSelection();
 
             // 初始渲染
@@ -1255,8 +1257,6 @@
             
             // 添加日志
             addLog('🏛️ 16城市丝绸之路地图生成完成！', 'system');
-            addLog(`起始位置: ${startCity.name}`, 'system');
-            addLog(`起始资金: ${gameState.player.silver}两`, 'system');
             addLog('货物交易系统已启用', 'system');
         }
 
@@ -1272,16 +1272,16 @@
             ctx.translate(gameState.map.offsetX, gameState.map.offsetY);
             ctx.scale(gameState.map.scale, gameState.map.scale);
             
-            // 绘制连接线
+            // 绘制连接线（最底层）
             drawConnections(ctx);
             
-            // 绘制格子
+            // 绘制格子（第二层）
             drawGrids(ctx);
             
-            // 绘制城市
+            // 绘制城市（第三层）
             drawCities(ctx);
             
-            // 绘制玩家位置
+            // 绘制玩家位置（最上层，确保不被遮挡）
             drawPlayer(ctx);
             
             ctx.restore();
@@ -1415,54 +1415,125 @@
         }
 
         function drawPlayer(ctx) {
-            const currentPos = getCurrentPosition();
-            if (!currentPos) return;
+            // 按位置分组玩家
+            const playersByPosition = {};
             
-            // 计算玩家图标位置
-            let playerX = currentPos.x;
-            let playerY = currentPos.y;
+            // 将玩家按位置分组
+            gameState.players.forEach((player, index) => {
+                const positionKey = `${player.positionType}:${player.position}`;
+                if (!playersByPosition[positionKey]) {
+                    playersByPosition[positionKey] = [];
+                }
+                playersByPosition[positionKey].push({ player, index });
+            });
             
-            // 如果玩家在城市，将图标显示在城市上方
-            if (gameState.player.positionType === 'city') {
-                playerY = currentPos.y - 35; // 在城市上方35像素
+            // 绘制每个位置的玩家
+            Object.values(playersByPosition).forEach(positionGroup => {
+                // 按回合顺序排序：当前活动玩家在最上面，然后是其他玩家
+                positionGroup.sort((a, b) => {
+                    // 当前活动玩家在最上面
+                    if (a.index === gameState.currentPlayerIndex) return -1;
+                    if (b.index === gameState.currentPlayerIndex) return 1;
+                    // 其他玩家按索引顺序
+                    return a.index - b.index;
+                });
+                
+                // 获取第一个玩家的位置信息
+                const firstPlayer = positionGroup[0].player;
+                const currentPos = getPlayerPosition(firstPlayer);
+                if (!currentPos) return;
+                
+                // 计算基础位置
+                let baseX = currentPos.x;
+                let baseY = currentPos.y;
+                
+                // 如果玩家在城市，将图标显示在城市上方
+                if (firstPlayer.positionType === 'city') {
+                    baseY = currentPos.y - 35; // 在城市上方35像素
+                }
+                
+                // 绘制堆叠的玩家
+                positionGroup.forEach(({ player, index }, stackIndex) => {
+                    // 计算偏移量，使玩家图标堆叠显示
+                    const offsetX = stackIndex * 8; // 水平偏移
+                    const offsetY = stackIndex * 8; // 垂直偏移
+                    
+                    const playerX = baseX + offsetX;
+                    const playerY = baseY + offsetY;
+                    
+                    // 如果是当前活动玩家，用彩色显示，否则用灰色显示
+                    const isCurrentPlayer = index === gameState.currentPlayerIndex;
+                    const playerColor = isCurrentPlayer ? player.color : '#888888'; // 灰色
+                    const playerOpacity = isCurrentPlayer ? 0.9 : 0.6; // 非活动玩家半透明
+                    
+                    // 绘制玩家标记
+                    ctx.beginPath();
+                    ctx.arc(playerX, playerY, 15, 0, Math.PI * 2);
+                    ctx.fillStyle = playerColor.replace(')', `, ${playerOpacity})`).replace('rgb', 'rgba');
+                    ctx.fill();
+                    
+                    ctx.strokeStyle = isCurrentPlayer ? '#FFFFFF' : '#CCCCCC';
+                    ctx.lineWidth = isCurrentPlayer ? 3 : 2;
+                    ctx.stroke();
+                    
+                    // 绘制玩家图标
+                    ctx.font = '16px Arial';
+                    ctx.fillStyle = '#000000';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('👤', playerX, playerY);
+                    
+                    // 如果是堆叠中的第一个玩家，显示玩家编号
+                    if (stackIndex === 0) {
+                        ctx.font = 'bold 12px Arial';
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillText(`${player.name}`, playerX, playerY - 25);
+                    }
+                    
+                    // 如果玩家有货物，绘制货物数量
+                    const totalCargo = getPlayerCargoCount(player);
+                    if (totalCargo > 0) {
+                        ctx.font = '10px Arial';
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillText(`${totalCargo}货`, playerX, playerY + 25);
+                    }
+                    
+                    // 如果是堆叠中的第一个玩家，绘制连接线到城市中心
+                    if (stackIndex === 0 && player.positionType === 'city') {
+                        ctx.beginPath();
+                        ctx.moveTo(playerX, playerY + 15);
+                        ctx.lineTo(currentPos.x, currentPos.y - 20);
+                        ctx.strokeStyle = playerColor;
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash([5, 3]);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                    }
+                    
+                    // 如果有多名玩家，显示堆叠数量
+                    if (positionGroup.length > 1 && stackIndex === positionGroup.length - 1) {
+                        ctx.font = 'bold 10px Arial';
+                        ctx.fillStyle = '#FFD700';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(`${positionGroup.length}人`, playerX + 20, playerY - 20);
+                    }
+                });
+            });
+        }
+
+        // 获取玩家位置
+        function getPlayerPosition(player) {
+            if (player.positionType === 'city') {
+                return getCityById(player.position);
+            } else {
+                return getGridById(player.position);
             }
-            
-            // 绘制玩家标记
-            ctx.beginPath();
-            ctx.arc(playerX, playerY, 15, 0, Math.PI * 2);
-            ctx.fillStyle = '#FFD700CC';
-            ctx.fill();
-            
-            ctx.strokeStyle = '#FFFFFF';
-            ctx.lineWidth = 3;
-            ctx.stroke();
-            
-            // 绘制玩家图标
-            ctx.font = '16px Arial';
-            ctx.fillStyle = '#000000';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('👤', playerX, playerY);
-            
-            // 如果玩家有货物，绘制货物数量
-            const totalCargo = getTotalCargoAmount();
-            if (totalCargo > 0) {
-                ctx.font = '12px Arial';
-                ctx.fillStyle = '#FFFFFF';
-                ctx.fillText(`${totalCargo}`, playerX, playerY - 25);
-            }
-            
-            // 如果玩家在城市，绘制一条连接线到城市中心
-            if (gameState.player.positionType === 'city') {
-                ctx.beginPath();
-                ctx.moveTo(playerX, playerY + 15);
-                ctx.lineTo(currentPos.x, currentPos.y - 20);
-                ctx.strokeStyle = '#FFD700';
-                ctx.lineWidth = 2;
-                ctx.setLineDash([5, 3]);
-                ctx.stroke();
-                ctx.setLineDash([]);
-            }
+        }
+
+        // 获取玩家货物数量
+        function getPlayerCargoCount(player) {
+            return player.cargo.reduce((sum, item) => sum + 1, 0);
         }
 
         function renderGridMarkers() {
@@ -1479,7 +1550,12 @@
                 marker.style.left = `${screenPos.x}px`;
                 marker.style.top = `${screenPos.y}px`;
                 
-                if (gameState.player.position === grid.id) {
+                // 检查是否有玩家在这个格子上
+                const playerOnGrid = gameState.players.find(player => 
+                    player.positionType === 'grid' && player.position === grid.id
+                );
+                
+                if (playerOnGrid) {
                     marker.classList.add('player');
                 }
                 
@@ -1494,15 +1570,16 @@
             const city = getCityById(cityId);
             if (!city) return;
 
+            const currentPlayer = getCurrentPlayer();
             const moveCost = getLeastCostTo('city', cityId);
-            addLog(`计算移动成本：${getLocationName(gameState.player.position, gameState.player.positionType)} -> ${city.name} = ${moveCost}`, 'system');
+            addLog(`计算移动成本：${getLocationName(currentPlayer.position, currentPlayer.positionType)} -> ${city.name} = ${moveCost}`, 'system');
             if (moveCost === Infinity) {
                 addLog(`${city.name} 目前不可达`, 'error');
                 return;
             }
 
-            if (gameState.player.actionPoints < moveCost) {
-                addLog(`行动力不足！需要 ${moveCost} 点移动到 ${city.name}，当前只有 ${gameState.player.actionPoints} 点`, 'error');
+            if (currentPlayer.actionPoints < moveCost) {
+                addLog(`行动力不足！需要 ${moveCost} 点移动到 ${city.name}，当前只有 ${currentPlayer.actionPoints} 点`, 'error');
                 return;
             }
 
@@ -1510,9 +1587,9 @@
                 consumeAllMovement();
             }
 
-            gameState.player.position = city.id;
-            gameState.player.positionType = 'city';
-            gameState.player.isMoving = false;
+            currentPlayer.position = city.id;
+            currentPlayer.positionType = 'city';
+            currentPlayer.isMoving = false;
 
             renderMap();
             renderGridMarkers();
@@ -1535,7 +1612,9 @@
 
         // ==================== 货物系统 ====================
         function getCargoCounts() {
-            return gameState.player.cargo.reduce((counts, item) => {
+            const currentPlayer = getCurrentPlayer();
+            if (!currentPlayer) return {};
+            return currentPlayer.cargo.reduce((counts, item) => {
                 counts[item.type] = (counts[item.type] || 0) + 1;
                 return counts;
             }, {});
@@ -1555,13 +1634,15 @@
             if (!canAddCargoType(type)) {
                 return false;
             }
-            gameState.player.cargo.push({ type, buyPrice, buyCity: gameState.player.position, buyTurn: gameState.player.turn });
+            const currentPlayer = getCurrentPlayer();
+            currentPlayer.cargo.push({ type, buyPrice, buyCity: currentPlayer.position, buyTurn: currentPlayer.turn });
             return true;
         }
 
         function removeCargo(type, quantity = 1) {
             let removed = 0;
-            gameState.player.cargo = gameState.player.cargo.filter(item => {
+            const currentPlayer = getCurrentPlayer();
+            currentPlayer.cargo = currentPlayer.cargo.filter(item => {
                 if (removed < quantity && item.type === type) {
                     removed++;
                     return false;
@@ -1572,15 +1653,18 @@
         }
 
         function getTotalCargoAmount() {
+            const currentPlayer = getCurrentPlayer();
+            if (!currentPlayer) return 0;
             return Object.values(getCargoCounts()).reduce((sum, v) => sum + v, 0);
         }
 
         function buyCargo() {
-            if (gameState.player.positionType !== 'city') {
+            const currentPlayer = getCurrentPlayer();
+            if (currentPlayer.positionType !== 'city') {
                 addLog('只能在城市购买货物', 'error');
                 return;
             }
-            const currentCity = getCityById(gameState.player.position);
+            const currentCity = getCityById(currentPlayer.position);
             if (!currentCity) return;
 
             const availableCargoTypes = gameState.cargoTypes.filter(cargo => canAddCargoType(cargo.id));
@@ -1590,12 +1674,12 @@
             }
 
             const cargoType = availableCargoTypes[Math.floor(Math.random() * availableCargoTypes.length)];
-            const buyPrice = gameState.cityPrices[gameState.player.position][cargoType.id];
-            if (gameState.player.silver < buyPrice) {
+            const buyPrice = gameState.cityPrices[currentPlayer.position][cargoType.id];
+            if (currentPlayer.silver < buyPrice) {
                 addLog(`银两不足！需要 ${buyPrice} 两`, 'error');
                 return;
             }
-            gameState.player.silver -= buyPrice;
+            currentPlayer.silver -= buyPrice;
             addCargo(cargoType.id, buyPrice);
 
             updateUI();
@@ -1603,7 +1687,8 @@
         }
 
         function sellCargo() {
-            if (gameState.player.positionType !== 'city') {
+            const currentPlayer = getCurrentPlayer();
+            if (currentPlayer.positionType !== 'city') {
                 addLog('只能在城市出售货物', 'error');
                 return;
             }
@@ -1614,36 +1699,11 @@
                 return;
             }
             const toSellType = typeKeys[0];
-            const sellPrice = gameState.cityPrices[gameState.player.position][toSellType];
+            const sellPrice = gameState.cityPrices[currentPlayer.position][toSellType];
             removeCargo(toSellType, 1);
-            gameState.player.silver += sellPrice;
+            currentPlayer.silver += sellPrice;
             updateUI();
             addLog(`出售 ${toSellType} x1，获得 ${sellPrice} 两`, 'trade');
-        }
-
-        function viewMarket() {
-            // 只能在城市查看市场
-            if (gameState.player.positionType !== 'city') {
-                addLog('只能在城市查看市场', 'error');
-                return;
-            }
-            
-            const currentCity = getCityById(gameState.player.position);
-            if (!currentCity) return;
-            
-            let marketInfo = `🏪 ${currentCity.name} 市场价格:\n`;
-            
-            gameState.cargoTypes.forEach(cargo => {
-                const price = gameState.cityPrices[gameState.player.position][cargo.id];
-                const isSpecialty = currentCity.specialty === cargo.id;
-                
-                marketInfo += `${cargo.emoji} ${cargo.name}: ${price}两`;
-                if (isSpecialty) marketInfo += ' ⭐特产';
-                marketInfo += '\n';
-            });
-            
-            alert(marketInfo);
-            addLog(`查看了 ${currentCity.name} 的市场价格`, 'system');
         }
 
         // ==================== 游戏逻辑 ====================
@@ -1656,10 +1716,13 @@
         }
 
         function getCurrentPosition() {
-            if (gameState.player.positionType === 'city') {
-                return getCityById(gameState.player.position);
+            const currentPlayer = getCurrentPlayer();
+            if (!currentPlayer) return null;
+            
+            if (currentPlayer.positionType === 'city') {
+                return getCityById(currentPlayer.position);
             } else {
-                return getGridById(gameState.player.position);
+                return getGridById(currentPlayer.position);
             }
         }
 
@@ -1727,18 +1790,19 @@
         }
 
         function isRouteAllowed(routeType) {
-            if (gameState.player.mode === 'camel') {
+            if (currentPlayer.mode === 'camel') {
                 return routeType === 'land';
             }
-            if (gameState.player.mode === 'ship') {
+            if (currentPlayer.mode === 'ship') {
                 return routeType === 'sea';
             }
             return true;
         }
 
         function canSwitchMode() {
-            if (gameState.player.positionType !== 'city') return false;
-            const city = getCityById(gameState.player.position);
+            const currentPlayer = getCurrentPlayer();
+            if (!currentPlayer || currentPlayer.positionType !== 'city') return false;
+            const city = getCityById(currentPlayer.position);
             return city && city.type === 'port';
         }
 
@@ -1766,14 +1830,15 @@
 
         // 自动切换模式：如果城市只连接海路，自动切换到帆船模式
         function autoSwitchModeIfNeeded() {
-            if (gameState.player.positionType !== 'city') return;
+            const currentPlayer = getCurrentPlayer();
+            if (!currentPlayer || currentPlayer.positionType !== 'city') return;
             
-            const cityId = gameState.player.position;
+            const cityId = currentPlayer.position;
             const isOnlySeaConnected = isCityOnlySeaConnected(cityId);
             
-            if (isOnlySeaConnected && gameState.player.mode === 'camel') {
+            if (isOnlySeaConnected && currentPlayer.mode === 'camel') {
                 // 城市只连接海路，但当前是骆驼模式，自动切换到帆船模式
-                gameState.player.mode = 'ship';
+                currentPlayer.mode = 'ship';
                 addLog(`⚠️ ${getCityById(cityId).name} 只连接海路，已自动切换到帆船形态`, 'system');
                 updateUI();
                 renderMap();
@@ -1781,12 +1846,13 @@
         }
 
         function toggleMode() {
+            const currentPlayer = getCurrentPlayer();
             if (!canSwitchMode()) {
                 addLog('只有在港口城市才能切换形态', 'error');
                 return;
             }
-            gameState.player.mode = gameState.player.mode === 'camel' ? 'ship' : 'camel';
-            addLog(`已切换为 ${gameState.player.mode === 'camel' ? '骆驼形态' : '帆船形态'}`, 'system');
+            currentPlayer.mode = currentPlayer.mode === 'camel' ? 'ship' : 'camel';
+            addLog(`已切换为 ${currentPlayer.mode === 'camel' ? '骆驼形态' : '帆船形态'}`, 'system');
             updateUI();
             renderMap();
         }
@@ -1845,8 +1911,9 @@
         }
 
         function getLeastCostTo(targetType, targetId) {
-            const startType = gameState.player.positionType;
-            const startId = gameState.player.position;
+            const currentPlayer = getCurrentPlayer();
+            const startType = currentPlayer.positionType;
+            const startId = currentPlayer.position;
             if (!startType || !startId) return Infinity;
             if (startType === targetType && startId === targetId) return 0;
 
@@ -1880,22 +1947,25 @@
         function isGridReachable(gridId) {
             const grid = getGridById(gridId);
             if (!grid) return false;
-            if (gameState.player.actionPoints < 1) return false;
+            
+            const currentPlayer = getCurrentPlayer();
+            if (!currentPlayer || currentPlayer.actionPoints < 1) return false;
 
             const cost = getLeastCostTo('grid', gridId);
-            return cost <= gameState.player.actionPoints;
+            return cost <= currentPlayer.actionPoints;
         }
 
         function isCityReachable(cityId) {
-            if (gameState.player.actionPoints < 1) return false;
+            const currentPlayer = getCurrentPlayer();
+            if (!currentPlayer || currentPlayer.actionPoints < 1) return false;
             const cost = getLeastCostTo('city', cityId);
-            return cost <= gameState.player.actionPoints;
+            return cost <= currentPlayer.actionPoints;
         }
 
         function consumeAllMovement() {
-            gameState.player.actionPoints = 0;
-            gameState.player.maxActionPoints = 0;
-            gameState.player.isMoving = false;
+            currentPlayer.actionPoints = 0;
+            currentPlayer.maxActionPoints = 0;
+            currentPlayer.isMoving = false;
             updateUI();
             updateMoveControls();
         }
@@ -1906,20 +1976,20 @@
             const grid = getGridById(gridId);
             if (!grid) return;
             
-            if (gameState.player.actionPoints < 1) {
+            if (currentPlayer.actionPoints < 1) {
                 addLog(`行动力不足！需要至少1点移动`, 'error');
                 return;
             }
 
-            gameState.player.position = gridId;
-            gameState.player.positionType = 'grid';
+            currentPlayer.position = gridId;
+            currentPlayer.positionType = 'grid';
             consumeAllMovement();
             
             renderMap();
             renderGridMarkers();
             updateGridMarkersPosition();
 
-            const fromName = getLocationName(gameState.player.position, gameState.player.positionType);
+            const fromName = getLocationName(currentPlayer.position, currentPlayer.positionType);
             addLog(`移动到 ${fromName}，本回合已移动，消耗所有行动力`, 'move');
         }
 
@@ -1936,12 +2006,12 @@
         }
 
         function moveToCity() {
-            if (gameState.player.positionType === 'city') {
+            if (currentPlayer.positionType === 'city') {
                 addLog('你已经在城市上了', 'system');
                 return;
             }
 
-            const currentGrid = getGridById(gameState.player.position);
+            const currentGrid = getGridById(currentPlayer.position);
             if (!currentGrid) {
                 addLog('当前不在格子上，无法移动到城市', 'error');
                 return;
@@ -1959,13 +2029,13 @@
                 moveCost = costTo;
             }
 
-            if (moveCost === Infinity || gameState.player.actionPoints < moveCost) {
-                addLog(`行动力不足！需要 ${moveCost} 点，但只有 ${gameState.player.actionPoints} 点`, 'error');
+            if (moveCost === Infinity || currentPlayer.actionPoints < moveCost) {
+                addLog(`行动力不足！需要 ${moveCost} 点，但只有 ${currentPlayer.actionPoints} 点`, 'error');
                 return;
             }
 
-            gameState.player.position = targetCityId;
-            gameState.player.positionType = 'city';
+            currentPlayer.position = targetCityId;
+            currentPlayer.positionType = 'city';
             consumeAllMovement();
 
             renderMap();
@@ -1978,8 +2048,8 @@
         }
 
         function cancelMove() {
-            gameState.player.isMoving = false;
-            gameState.player.selectedPath = null;
+            currentPlayer.isMoving = false;
+            currentPlayer.selectedPath = null;
             
             updateMoveControls();
             
@@ -1987,6 +2057,14 @@
         }
 
         function rollDice() {
+            const currentPlayer = getCurrentPlayer();
+            
+            // 检查本回合是否已经投过骰子
+            if (currentPlayer.hasRolledDiceThisTurn) {
+                addLog('本回合已经投过骰子了', 'error');
+                return;
+            }
+            
             const diceElement = document.getElementById('diceElement');
             
             if (diceElement.classList.contains('rolling')) return;
@@ -2018,13 +2096,15 @@
                     showEventDialog(event.title, event.description, event.effect, event);
                 } else {
                     const actionPoints = parseInt(result);
-                    gameState.player.actionPoints = actionPoints;
-                    gameState.player.maxActionPoints = actionPoints;
+                    currentPlayer.actionPoints = actionPoints;
+                    currentPlayer.maxActionPoints = actionPoints;
 
                     addLog(`🎲 投出: ${result} - 获得 ${actionPoints} 点行动力`, 'system');
                     addLog(`💪 本回合可以移动 ${actionPoints} 格`, 'system');
-
                 }
+                
+                // 标记本回合已投骰子
+                currentPlayer.hasRolledDiceThisTurn = true;
 
                 updateUI();
                 updateMoveControls();
@@ -2038,47 +2118,47 @@
         function applyEventEffect(event) {
             switch (event.effect) {
                 case '获得5两银子':
-                    gameState.player.silver += 5;
-                    addLog(`💰 获得5两银子，当前: ${gameState.player.silver}两`, 'event');
+                    currentPlayer.silver += 5;
+                    addLog(`💰 获得5两银子，当前: ${currentPlayer.silver}两`, 'event');
                     break;
                 case '损失1行动力':
-                    if (gameState.player.actionPoints > 0) {
-                        gameState.player.actionPoints = Math.max(0, gameState.player.actionPoints - 1);
-                        addLog(`💨 损失1点行动力，剩余: ${gameState.player.actionPoints}点`, 'event');
+                    if (currentPlayer.actionPoints > 0) {
+                        currentPlayer.actionPoints = Math.max(0, currentPlayer.actionPoints - 1);
+                        addLog(`💨 损失1点行动力，剩余: ${currentPlayer.actionPoints}点`, 'event');
                     }
                     break;
                 case '恢复1行动力':
-                    gameState.player.actionPoints += 1;
-                    gameState.player.maxActionPoints += 1;
-                    addLog(`💪 恢复1点行动力，当前: ${gameState.player.actionPoints}点`, 'event');
+                    currentPlayer.actionPoints += 1;
+                    currentPlayer.maxActionPoints += 1;
+                    addLog(`💪 恢复1点行动力，当前: ${currentPlayer.actionPoints}点`, 'event');
                     break;
                 case '损失10两银子':
-                    gameState.player.silver = Math.max(0, gameState.player.silver - 10);
-                    addLog(`💸 损失10两银子，当前: ${gameState.player.silver}两`, 'event');
+                    currentPlayer.silver = Math.max(0, currentPlayer.silver - 10);
+                    addLog(`💸 损失10两银子，当前: ${currentPlayer.silver}两`, 'event');
                     break;
                 case '额外获得1行动力':
-                    gameState.player.actionPoints += 1;
-                    gameState.player.maxActionPoints += 1;
-                    addLog(`✨ 额外获得1点行动力，当前: ${gameState.player.actionPoints}点`, 'event');
+                    currentPlayer.actionPoints += 1;
+                    currentPlayer.maxActionPoints += 1;
+                    addLog(`✨ 额外获得1点行动力，当前: ${currentPlayer.actionPoints}点`, 'event');
                     break;
                 case '所有货物价格+1':
                     // 提高当前城市所有货物价格
-                    const currentCity = getCityById(gameState.player.position);
-                    if (currentCity && gameState.player.positionType === 'city') {
-                        Object.keys(gameState.cityPrices[gameState.player.position]).forEach(cargoId => {
-                            gameState.cityPrices[gameState.player.position][cargoId] += 1;
+                    const currentCity = getCityById(currentPlayer.position);
+                    if (currentCity && currentPlayer.positionType === 'city') {
+                        Object.keys(gameState.cityPrices[currentPlayer.position]).forEach(cargoId => {
+                            gameState.cityPrices[currentPlayer.position][cargoId] += 1;
                         });
                         addLog(`📈 ${currentCity.name} 所有货物价格上涨1两`, 'event');
                     }
                     break;
                 case '随机货物价格变化':
                     // 随机改变一种货物价格
-                    const currentCity2 = getCityById(gameState.player.position);
-                    if (currentCity2 && gameState.player.positionType === 'city') {
-                        const cargoTypes = Object.keys(gameState.cityPrices[gameState.player.position]);
+                    const currentCity2 = getCityById(currentPlayer.position);
+                    if (currentCity2 && currentPlayer.positionType === 'city') {
+                        const cargoTypes = Object.keys(gameState.cityPrices[currentPlayer.position]);
                         const randomCargo = cargoTypes[Math.floor(Math.random() * cargoTypes.length)];
                         const change = Math.random() > 0.5 ? 2 : -2;
-                        gameState.cityPrices[gameState.player.position][randomCargo] += change;
+                        gameState.cityPrices[currentPlayer.position][randomCargo] += change;
                         
                         const cargoType = gameState.cargoTypes.find(c => c.id === randomCargo);
                         addLog(`📊 ${cargoType.name} 价格${change > 0 ? '上涨' : '下跌'}${Math.abs(change)}两`, 'event');
@@ -2095,19 +2175,19 @@
         }
 
         function endTurn() {
-            if (gameState.player.actionPoints > 0) {
-                addLog(`⚠️ 还有 ${gameState.player.actionPoints} 点行动力未使用`, 'system');
-                if (!confirm(`还有 ${gameState.player.actionPoints} 点行动力未使用，确定结束回合吗？`)) {
+            if (currentPlayer.actionPoints > 0) {
+                addLog(`⚠️ 还有 ${currentPlayer.actionPoints} 点行动力未使用`, 'system');
+                if (!confirm(`还有 ${currentPlayer.actionPoints} 点行动力未使用，确定结束回合吗？`)) {
                     return;
                 }
             }
             
-            gameState.player.actionPoints = 0;
-            gameState.player.maxActionPoints = 0;
-            gameState.player.turn++;
-            gameState.player.isMoving = false;
-            gameState.player.selectedPath = null;
-            gameState.player.hasTradedThisTurn = false; // 新回合重置交易标记
+            currentPlayer.actionPoints = 0;
+            currentPlayer.maxActionPoints = 0;
+            currentPlayer.turn++;
+            currentPlayer.isMoving = false;
+            currentPlayer.selectedPath = null;
+            currentPlayer.hasTradedThisTurn = false; // 新回合重置交易标记
             
             updateUI();
             updateMoveControls();
@@ -2117,8 +2197,8 @@
             diceElement.textContent = '?';
             diceElement.classList.remove('event');
             
-            addLog(`🔄 第 ${gameState.player.turn - 1} 回合结束`, 'system');
-            addLog(`📅 开始第 ${gameState.player.turn} 回合`, 'system');
+            addLog(`🔄 第 ${currentPlayer.turn - 1} 回合结束`, 'system');
+            addLog(`📅 开始第 ${currentPlayer.turn} 回合`, 'system');
         }
 
         function regenerateMap() {
@@ -2190,15 +2270,18 @@
         }
 
         function updateUI() {
+            const currentPlayer = getCurrentPlayer();
+            if (!currentPlayer) return;
+            
             const modeInfo = document.getElementById('modeInfo');
             if (modeInfo) {
-                modeInfo.textContent = `${gameState.player.mode === 'ship' ? ' 🚢 ' : ' 🐫 '}`;
+                modeInfo.textContent = `${currentPlayer.mode === 'ship' ? ' 🚢 ' : ' 🐫 '}`;
             }
             const toggleModeBtn = document.getElementById('toggleModeBtn');
             if (toggleModeBtn) {
                 const allowed = canSwitchMode();
                 toggleModeBtn.disabled = !allowed;
-                toggleModeBtn.textContent = gameState.player.mode === 'camel' ? '上船' : '上岸';
+                toggleModeBtn.textContent = currentPlayer.mode === 'camel' ? '上船' : '上岸';
                 if (allowed) {
                     toggleModeBtn.classList.remove('disabled');
                 } else {
@@ -2209,7 +2292,10 @@
         }
 
         function resetTradeSelection() {
-            gameState.player.tradeSelection = { sourceId: null, targetId: null, sourceSide: null, targetSide: null };
+            const currentPlayer = getCurrentPlayer();
+            if (currentPlayer) {
+                currentPlayer.tradeSelection = { sourceId: null, targetId: null, sourceSide: null, targetSide: null };
+            }
         }
 
         let currentMarketTarget = null;
@@ -2217,8 +2303,8 @@
         let currentTrade = { targetId: null, sourceId: null, quantity: 0, step: 1 };
 
         function selectTradeItem(side, itemId) {
-            const city = getCityById(gameState.player.position);
-            if (!city || gameState.player.positionType !== 'city') return;
+            const city = getCityById(currentPlayer.position);
+            if (!city || currentPlayer.positionType !== 'city') return;
             if (side === 'market') {
                 currentMarketTarget = itemId;
                 showTradeMenu(itemId);
@@ -2227,7 +2313,7 @@
 
         function showTradeMenu(targetId) {
             // 检查本回合是否已交易
-            if (gameState.player.hasTradedThisTurn) {
+            if (currentPlayer.hasTradedThisTurn) {
                 addLog('本回合已交易过，无法再次交易', 'error');
                 return;
             }
@@ -2238,7 +2324,7 @@
             const quantityArea = document.getElementById('tradeQuantityArea');
             const quantityInput = document.getElementById('tradeQuantityInput');
             const quantityHint = document.getElementById('tradeQuantityHint');
-            const city = getCityById(gameState.player.position);
+            const city = getCityById(currentPlayer.position);
             const marketRates = getMarketRates(city);
             const cargoCount = getCargoCounts();
             const targetName = targetId === 'silver' ? '白银' : (gameState.cargoTypes.find(c => c.id === targetId)?.name || targetId);
@@ -2260,7 +2346,7 @@
 
             tradable.forEach(sourceId => {
                 const sourceName = sourceId === 'silver' ? '白银' : (gameState.cargoTypes.find(c => c.id === sourceId)?.name || sourceId);
-                const available = sourceId === 'silver' ? gameState.player.silver : (cargoCount[sourceId] || 0);
+                const available = sourceId === 'silver' ? currentPlayer.silver : (cargoCount[sourceId] || 0);
                 const btn = document.createElement('button');
                 btn.textContent = `${sourceName} (库存 ${available})`;
                 btn.onclick = () => {
@@ -2290,7 +2376,7 @@
             }
 
             currentTrade.step = sourceRate;
-            const available = sourceId === 'silver' ? gameState.player.silver : (getCargoCounts()[sourceId] || 0);
+            const available = sourceId === 'silver' ? currentPlayer.silver : (getCargoCounts()[sourceId] || 0);
             if (available < sourceRate) {
                 addLog('源物品数量不足，无法交易', 'error');
                 return;
@@ -2306,7 +2392,7 @@
             quantityArea.style.display = 'block';
 
             document.getElementById('tradeIncrease').onclick = () => {
-                const maxAvailable = sourceId === 'silver' ? gameState.player.silver : (getCargoCounts()[sourceId] || 0);
+                const maxAvailable = sourceId === 'silver' ? currentPlayer.silver : (getCargoCounts()[sourceId] || 0);
                 const next = currentTrade.quantity + currentTrade.step;
                 if (next <= maxAvailable) {
                     currentTrade.quantity = next;
@@ -2328,7 +2414,7 @@
                 if (Number.isNaN(v) || v < currentTrade.step) {
                     v = currentTrade.step;
                 }
-                const maxAvailable = sourceId === 'silver' ? gameState.player.silver : (getCargoCounts()[sourceId] || 0);
+                const maxAvailable = sourceId === 'silver' ? currentPlayer.silver : (getCargoCounts()[sourceId] || 0);
                 v = Math.max(0, Math.min(maxAvailable, v));
                 v = Math.floor(v / currentTrade.step) * currentTrade.step;
                 currentTrade.quantity = v;
@@ -2351,7 +2437,7 @@
 
         function updateTradePreview() {
             const tradePreview = document.getElementById('tradePreview');
-            const city = getCityById(gameState.player.position);
+            const city = getCityById(currentPlayer.position);
             if (!city || !currentTrade.sourceId || !currentTrade.targetId || !currentTrade.quantity) {
                 tradePreview.textContent = '预计获得：0';
                 return;
@@ -2377,7 +2463,7 @@
 
         function confirmTrade(sourceId, targetId, quantity) {
             addLog('confirmTrade 调用：' + sourceId + '->' + targetId + ' 数量 ' + quantity, 'system');
-            const city = getCityById(gameState.player.position);
+            const city = getCityById(currentPlayer.position);
             if (!city) {
                 addLog('交易失败：当前不在城市', 'error');
                 return;
@@ -2396,7 +2482,7 @@
             }
 
             const cargoCount = getCargoCounts();
-            const maxSource = sourceId === 'silver' ? gameState.player.silver : (cargoCount[sourceId] || 0);
+            const maxSource = sourceId === 'silver' ? currentPlayer.silver : (cargoCount[sourceId] || 0);
             if (maxSource <= 0) {
                 addLog('当前没有可用于交易的源物品', 'error');
                 return;
@@ -2424,7 +2510,7 @@
 
             // 扣减源物品
             if (sourceId === 'silver') {
-                gameState.player.silver -= adjusted;
+                currentPlayer.silver -= adjusted;
             } else {
                 const removed = removeCargo(sourceId, adjusted);
                 if (removed < adjusted) {
@@ -2435,7 +2521,7 @@
 
             // 添加目标物品
             if (targetId === 'silver') {
-                gameState.player.silver += targetAmount;
+                currentPlayer.silver += targetAmount;
             } else {
                 const added = [];
                 while (added.length < targetAmount) {
@@ -2446,7 +2532,7 @@
                 if (added.length < targetAmount) {
                     // 回滚
                     if (sourceId === 'silver') {
-                        gameState.player.silver += adjusted;
+                        currentPlayer.silver += adjusted;
                     } else {
                         for (let i = 0; i < adjusted; i++) {
                             addCargo(sourceId, gameState.cityPrices[city.id][sourceId]);
@@ -2464,16 +2550,16 @@
             addLog(`交易完成：${adjusted}${sourceId === 'silver' ? '银锭' : sourceId} -> ${targetAmount}${targetId === 'silver' ? '银锭' : targetId}`, 'trade');
             
             // 标记本回合已交易
-            gameState.player.hasTradedThisTurn = true;
+            currentPlayer.hasTradedThisTurn = true;
             
             // 交易完成后刷新当前城市的行情
-            refreshCityMarket(gameState.player.position);
+            refreshCityMarket(currentPlayer.position);
             
             updateUI();
             updateMarketAndCargoHold();
             renderMap();
             updateGridMarkersPosition();
-            addLog(`当前银两: ${gameState.player.silver}，货舱: ${JSON.stringify(getCargoCounts())}`, 'system');
+            addLog(`当前银两: ${currentPlayer.silver}，货舱: ${JSON.stringify(getCargoCounts())}`, 'system');
         }
 
         function executeTrade(sourceId, targetId, quantity) {
@@ -2483,7 +2569,7 @@
         }
 
         function openCargoSaleDialog(cargoTypeId) {
-            if (gameState.player.positionType !== 'city') {
+            if (currentPlayer.positionType !== 'city') {
                 addLog('只能在城市中兑换', 'error');
                 return;
             }
@@ -2501,7 +2587,7 @@
                 return;
             }
             removeCargo(cargoTypeId, quantity);
-            gameState.player.silver += quantity;
+            currentPlayer.silver += quantity;
             addLog(`将 ${quantity} 件 ${cargoType.name} 以 1:1 兑换为 ${quantity} 银锭`, 'trade');
             updateUI();
             updateMarketDisplay();
@@ -2516,8 +2602,8 @@
                 return;
             }
 
-            gameState.player.cargo = [];
-            gameState.player.silver += totalCount;
+            currentPlayer.cargo = [];
+            currentPlayer.silver += totalCount;
             addLog(`清仓出售 ${totalCount} 件货物，获得 ${totalCount} 银锭`, 'trade');
             updateUI();
             updateMarketAndCargoHold();
@@ -2661,10 +2747,11 @@
         }
 
         function updateTradeCardUI() {
-            const city = getCityById(gameState.player.position);
+            const currentPlayer = getCurrentPlayer();
+            const city = getCityById(currentPlayer.position);
             const routeInfo = document.getElementById('routeInfo');
             const handInfo = document.getElementById('tradeHand');
-            if (city && gameState.player.positionType === 'city') {
+            if (city && currentPlayer.positionType === 'city') {
                 const topCard = getTopTradeCard(city);
                 if (topCard) {
                     const cardGoods = gameState.cargoTypes.find(c => c.id === topCard.goods)?.name || topCard.goods;
@@ -2678,11 +2765,11 @@
 
             if (!handInfo) return;
             handInfo.innerHTML = '';
-            if (gameState.player.tradeCards.length === 0) {
+            if (currentPlayer.tradeCards.length === 0) {
                 handInfo.textContent = '无交易卡';
                 return;
             }
-            gameState.player.tradeCards.forEach((card, index) => {
+            currentPlayer.tradeCards.forEach((card, index) => {
                 const span = document.createElement('span');
                 span.style.marginRight = '8px';
                 span.style.padding = '4px 8px';
@@ -2696,7 +2783,8 @@
         }
 
         function ensureCityTradeRouteOpen(city) {
-            if (!city || gameState.player.positionType !== 'city') return;
+            const currentPlayer = getCurrentPlayer();
+            if (!city || currentPlayer.positionType !== 'city') return;
             if (city.tradeRouteStack && city.tradeRouteStack.length > 0) return;
 
             const routeCard = {
@@ -2705,20 +2793,23 @@
                 ratio: 2,
             };
             city.tradeRouteStack = [routeCard];
-            gameState.player.silver += 2;
+            currentPlayer.silver += 2;
             addLog(`自动开启 ${city.name} 贸易路线，奖励 2 银锭`, 'trade');
-            addLog(`当前银两: ${gameState.player.silver} 两`, 'system');
+            addLog(`当前银两: ${currentPlayer.silver} 两`, 'system');
             
             // 开通市场后立即刷新地图，更新城市外观
             renderMap();
         }
 
         function updateMarketDisplay() {
-            const city = getCityById(gameState.player.position);
+            const currentPlayer = getCurrentPlayer();
+            if (!currentPlayer) return;
+            
+            const city = getCityById(currentPlayer.position);
             const marketGrid = document.getElementById('marketGrid');
             const marketHeader = document.getElementById('marketHeader');
 
-            if (city && gameState.player.positionType === 'city') {
+            if (city && currentPlayer.positionType === 'city') {
                 ensureCityTradeRouteOpen(city);
             }
 
@@ -2727,7 +2818,7 @@
             // 获取当前城市的行情
             const marketRates = city ? getMarketRates(city) : {};
             
-            if (city && gameState.player.positionType === 'city') {
+            if (city && currentPlayer.positionType === 'city') {
                 marketHeader.textContent = `当前城市: ${city.name} （行情）`;
                 
                 // 显示当前行情中的货物（最多4种，包括白银）
@@ -2753,11 +2844,11 @@
                     // 高亮逻辑
                     const cargoCount = getCargoCounts();
                     const sourceTrade = getTopTradeCard(city);
-                    const isSelectable = gameState.player.tradeSelection.sourceId && 
-                                        gameState.player.tradeSelection.sourceSide === 'cargo' && 
-                                        gameState.player.tradeSelection.sourceId === sourceTrade?.goods;
+                    const isSelectable = currentPlayer.tradeSelection.sourceId && 
+                                        currentPlayer.tradeSelection.sourceSide === 'cargo' && 
+                                        currentPlayer.tradeSelection.sourceId === sourceTrade?.goods;
                     
-                    if (gameState.player.tradeSelection.targetSide === 'market' && gameState.player.tradeSelection.targetId === goodId) {
+                    if (currentPlayer.tradeSelection.targetSide === 'market' && currentPlayer.tradeSelection.targetId === goodId) {
                         card.classList.add('highlight2');
                     } else if (isSelectable && (goodId === 'silver' || goodId !== sourceTrade?.goods)) {
                         card.classList.add('highlight1');
@@ -2804,7 +2895,8 @@
             const distinctCount = Object.keys(cargoCount).length;
             const totalCargo = Object.values(cargoCount).reduce((a,b)=>a+b,0);
 
-            if (cargoSilverDisplay) cargoSilverDisplay.textContent = `白银: ${gameState.player.silver} 两`;
+            const currentPlayer = getCurrentPlayer();
+            if (cargoSilverDisplay) cargoSilverDisplay.textContent = `白银: ${currentPlayer.silver} 两`;
             cargoHoldList.innerHTML = '';
 
             const distinctItems = Object.entries(cargoCount).map(([type, count]) => {
@@ -2842,16 +2934,19 @@
         }
 
         function updateMoveControls() {
-            const hasActionPoints = gameState.player.actionPoints > 0;
-            const isOnGrid = gameState.player.positionType === 'grid';
-            const isOnCity = gameState.player.positionType === 'city';
+            const currentPlayer = getCurrentPlayer();
+            if (!currentPlayer) return;
+            
+            const hasActionPoints = currentPlayer.actionPoints > 0;
+            const isOnGrid = currentPlayer.positionType === 'grid';
+            const isOnCity = currentPlayer.positionType === 'city';
             
             const moveOneBtn = document.getElementById('moveOneBtn');
             const moveCityBtn = document.getElementById('moveCityBtn');
             const cancelBtn = document.getElementById('cancelBtn');
             if (moveOneBtn) moveOneBtn.disabled = !hasActionPoints;
             if (moveCityBtn) moveCityBtn.disabled = !hasActionPoints || !isOnGrid;
-            if (cancelBtn) cancelBtn.disabled = !gameState.player.isMoving;
+            if (cancelBtn) cancelBtn.disabled = !currentPlayer.isMoving;
         }
 
         function addLog(message, type = 'system') {
@@ -3124,17 +3219,199 @@
             updateGridMarkersPosition();
         }
 
-        // ==================== 初始化 ====================
-        window.addEventListener('load', () => {
-            initMap();
+        // ==================== 多人游戏功能 ====================
+        // 玩家颜色配置
+        const PLAYER_COLORS = [
+            '#FF6B6B', // 红色
+            '#4ECDC4', // 青色
+            '#FFD166', // 黄色
+            '#06D6A0', // 绿色
+        ];
+        
+        const PLAYER_NAMES = ['玩家1', '玩家2', '玩家3', '玩家4'];
+        
+        // 全局当前玩家变量
+        let currentPlayer = null;
+        
+        // 开始游戏并初始化玩家
+        function startGameWithPlayers(playerCount) {
+            // 隐藏玩家选择窗口
+            const playerSelectOverlay = document.getElementById('playerSelectOverlay');
+            if (playerSelectOverlay) {
+                playerSelectOverlay.style.display = 'none';
+            }
+            
+            // 初始化玩家数组
+            gameState.players = [];
+            for (let i = 0; i < playerCount; i++) {
+                gameState.players.push({
+                    id: i,
+                    name: PLAYER_NAMES[i],
+                    color: PLAYER_COLORS[i],
+                    position: null,
+                    positionType: null,
+                    actionPoints: 0,
+                    maxActionPoints: 0,
+                    mode: 'camel',
+                    silver: 50,
+                    turn: 1,
+                    isMoving: false,
+                    selectedPath: null,
+                    cargo: [],
+                    tradeCards: [],
+                    tradeSelection: { sourceId: null, targetId: null, sourceSide: null, targetSide: null },
+                    hasTradedThisTurn: false,
+                    hasRolledDiceThisTurn: false, // 新增：标记本回合是否已投骰子
+                });
+            }
+            
+            // 设置当前玩家索引
+            gameState.currentPlayerIndex = 0;
+            gameState.totalTurns = 1;
+            
+            // 初始化地图（但不渲染）
+            initMapWithoutRender();
+            
+            // 为每个玩家设置随机起始位置（不同城市）
+            const availableCities = [...gameState.map.cities];
+            gameState.players.forEach(player => {
+                if (availableCities.length > 0) {
+                    const randomIndex = Math.floor(Math.random() * availableCities.length);
+                    const startCity = availableCities.splice(randomIndex, 1)[0];
+                    player.position = startCity.id;
+                    player.positionType = 'city';
+                    player.tradeCards = generateInitialTradeCards();
+                }
+            });
+            
+            // 设置全局当前玩家
+            currentPlayer = gameState.players[gameState.currentPlayerIndex];
+            
+            // 初始化地图交互
             initMapInteractions();
             updateMoveControls();
             
-            addLog('丝绸之路完整贸易版加载完成！', 'system');
+            // 渲染地图（现在玩家位置已经设置）
+            renderMap();
+            renderGridMarkers();
+            
+            // 更新UI显示当前玩家
+            updateUI();
+            updateMarketDisplay();
+            updateCargoHoldDisplay();
+            
+            // 添加游戏开始日志
+            addLog(`🎮 ${playerCount}人游戏开始！`, 'system');
+            addLog(`当前玩家：${currentPlayer.name}`, 'system');
             addLog('货物交易系统已启用', 'system');
             addLog('4格仓库，每格存放1种货物', 'system');
             addLog('城市有不同货物价格，低买高卖', 'system');
             addLog('点击骰子开始游戏', 'system');
+        }
+
+        // 初始化地图但不渲染
+        function initMapWithoutRender() {
+            const canvas = document.getElementById('mapCanvas');
+            const container = document.querySelector('.map-container');
+            
+            // 设置画布大小
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            
+            // 生成16个固定城市
+            gameState.map.cities = generateFixedCities();
+            
+            // 使用固定路线生成格子和连接
+            const { grids, connections } = generateFixedGridsAndConnections(gameState.map.cities);
+            gameState.map.grids = grids;
+            gameState.map.connections = connections;
+            
+            // 初始化城市价格
+            initializeCityPrices();
+            
+            // 初始化城市固定货物和行情
+            initializeCityFixedGoods();
+            
+            // 重置交易选择
+            resetTradeSelection();
+            
+            // 添加日志（但不渲染地图）
+            addLog('🏛️ 16城市丝绸之路地图生成完成！', 'system');
+            addLog('货物交易系统已启用', 'system');
+        }
+
+        // 获取当前活动玩家
+        function getCurrentPlayer() {
+            return gameState.players[gameState.currentPlayerIndex];
+        }
+
+        // 切换到下一个玩家
+        function switchToNextPlayer() {
+            // 结束当前玩家回合
+            currentPlayer.actionPoints = 0;
+            currentPlayer.maxActionPoints = 0;
+            currentPlayer.isMoving = false;
+            currentPlayer.selectedPath = null;
+            currentPlayer.hasTradedThisTurn = false;
+            
+            // 切换到下一个玩家
+            gameState.currentPlayerIndex = (gameState.currentPlayerIndex + 1) % gameState.players.length;
+            
+            // 更新全局 currentPlayer 变量
+            currentPlayer = gameState.players[gameState.currentPlayerIndex];
+            
+            // 如果回到第一个玩家，增加总回合数
+            if (gameState.currentPlayerIndex === 0) {
+                gameState.totalTurns++;
+            }
+            
+            // 更新UI
+            updateUI();
+            updateMoveControls();
+            
+            // 添加日志
+            const newPlayer = getCurrentPlayer();
+            addLog(`🔄 切换到 ${newPlayer.name} 的回合`, 'system');
+            addLog(`📅 第 ${gameState.totalTurns} 回合，玩家 ${newPlayer.name} 行动`, 'system');
+            
+            // 重置骰子显示
+            const diceElement = document.getElementById('diceElement');
+            if (diceElement) {
+                diceElement.textContent = '?';
+                diceElement.classList.remove('event');
+            }
+            
+            // 渲染地图
+            renderMap();
+        }
+
+        // 修改结束回合函数以支持多人游戏
+        function endTurn() {
+            if (currentPlayer.actionPoints > 0) {
+                addLog(`⚠️ 还有 ${currentPlayer.actionPoints} 点行动力未使用`, 'system');
+                if (!confirm(`还有 ${currentPlayer.actionPoints} 点行动力未使用，确定结束回合吗？`)) {
+                    return;
+                }
+            }
+            currentPlayer.hasRolledDiceThisTurn = false; // 重置骰子投掷状态
+            
+            // 切换到下一个玩家
+            switchToNextPlayer();
+        }
+
+        // ==================== 初始化 ====================
+        window.addEventListener('load', () => {
+            // 显示玩家选择窗口
+            const playerSelectOverlay = document.getElementById('playerSelectOverlay');
+            if (playerSelectOverlay) {
+                playerSelectOverlay.style.display = 'flex';
+            }
+            
+            // 初始化地图交互（但不初始化游戏状态）
+            initMapInteractions();
+            
+            addLog('欢迎来到丝绸之路多人游戏版！', 'system');
+            addLog('请选择玩家人数开始游戏', 'system');
         });
 
         // 导出调试函数
