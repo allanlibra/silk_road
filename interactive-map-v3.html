@@ -717,6 +717,8 @@
             <canvas id="mapCanvas"></canvas>
             <!-- 格子标记将在这里动态生成 -->
             <div id="gridMarkers"></div>
+            <!-- 城市悬停提示 -->
+            <div id="cityTooltip" style="position: absolute; display: none; background: rgba(0, 0, 0, 0.85); color: #fff; padding: 10px; border-radius: 6px; border: 1px solid #4a90e2; box-shadow: 0 4px 12px rgba(0,0,0,0.5); z-index: 1000; max-width: 300px; pointer-events: none; font-size: 12px; line-height: 1.4;"></div>
         </div>
             <div class="player-panel">
                 <div class="dice-area">
@@ -771,39 +773,45 @@
                 lastMouseY: 0,            // 上次鼠标Y位置
             },
             
-        // 货物配置 - 19种丝绸之路货物
+        // 货物配置 - 19种丝绸之路货物，使用globalValue作为基础兑率（范围1-10）
         cargoTypes: [
-            // 高价值货物 (基础价格 7-10)
-            { id: 'silk', name: '丝绸', basePrice: 10, color: '#FF6B6B', emoji: '🧵' },
-            { id: 'jade', name: '玉石', basePrice: 9, color: '#118AB2', emoji: '💎' },
-            { id: 'gold', name: '黄金', basePrice: 10, color: '#FFD700', emoji: '🥇' },
-            { id: 'pearl', name: '珍珠', basePrice: 8, color: '#F0F8FF', emoji: '🫧' },
-            { id: 'ivory', name: '象牙', basePrice: 9, color: '#FFF8DC', emoji: '🐘' },
+            // 高价值货物 (globalValue较低：1-3)
+            { id: 'silk', name: '丝绸', globalValue: 2, color: '#FF6B6B', emoji: '🧵' },
+            { id: 'jade', name: '玉石', globalValue: 2, color: '#118AB2', emoji: '💎' },
+            { id: 'gold', name: '黄金', globalValue: 1, color: '#FFD700', emoji: '🥇' },
+            { id: 'pearl', name: '珍珠', globalValue: 2, color: '#F0F8FF', emoji: '🫧' },
+            { id: 'ivory', name: '象牙', globalValue: 2, color: '#FFF8DC', emoji: '🐘' },
             
-            // 中等价值货物 (基础价格 5-7)
-            { id: 'porcelain', name: '瓷器', basePrice: 7, color: '#FFD166', emoji: '🏺' },
-            { id: 'bronze', name: '青铜器', basePrice: 6, color: '#CD7F32', emoji: '⚱️' },
-            { id: 'lacquer', name: '漆器', basePrice: 6, color: '#8B4513', emoji: '🎨' },
-            { id: 'incense', name: '香料', basePrice: 5, color: '#D2691E', emoji: '🪔' },
-            { id: 'perfume', name: '香水', basePrice: 7, color: '#DA70D6', emoji: '💐' },
+            // 中等价值货物 (globalValue中等：3-5)
+            { id: 'porcelain', name: '瓷器', globalValue: 3, color: '#FFD166', emoji: '🏺' },
+            { id: 'bronze', name: '青铜器', globalValue: 3, color: '#CD7F32', emoji: '⚱️' },
+            { id: 'lacquer', name: '漆器', globalValue: 3, color: '#8B4513', emoji: '🎨' },
+            { id: 'incense', name: '香料', globalValue: 4, color: '#D2691E', emoji: '🪔' },
+            { id: 'perfume', name: '香水', globalValue: 3, color: '#DA70D6', emoji: '💐' },
             
-            // 日常货物 (基础价格 3-5)
-            { id: 'tea', name: '茶叶', basePrice: 4, color: '#4ECDC4', emoji: '🍵' },
-            { id: 'spice', name: '调味料', basePrice: 3, color: '#06D6A0', emoji: '🌶️' },
-            { id: 'medicine', name: '药材', basePrice: 4, color: '#EF476F', emoji: '🌿' },
-            { id: 'paper', name: '纸张', basePrice: 3, color: '#FFFFFF', emoji: '📜' },
-            { id: 'cotton', name: '棉花', basePrice: 3, color: '#F5F5F5', emoji: '🧶' },
+            // 日常货物 (globalValue较高：4-7)
+            { id: 'tea', name: '茶叶', globalValue: 4, color: '#4ECDC4', emoji: '🍵' },
+            { id: 'spice', name: '调味料', globalValue: 5, color: '#06D6A0', emoji: '🌶️' },
+            { id: 'medicine', name: '药材', globalValue: 4, color: '#EF476F', emoji: '🌿' },
+            { id: 'paper', name: '纸张', globalValue: 5, color: '#FFFFFF', emoji: '📜' },
+            { id: 'cotton', name: '棉花', globalValue: 5, color: '#F5F5F5', emoji: '🧶' },
             
-            // 食品货物 (基础价格 2-4)
-            { id: 'rice', name: '稻米', basePrice: 2, color: '#FFFACD', emoji: '🍚' },
-            { id: 'wine', name: '葡萄酒', basePrice: 4, color: '#8B0000', emoji: '🍷' },
-            { id: 'honey', name: '蜂蜜', basePrice: 3, color: '#FFA500', emoji: '🍯' },
-            { id: 'salt', name: '食盐', basePrice: 2, color: '#F0FFFF', emoji: '🧂' },
-            { id: 'sugar', name: '蔗糖', basePrice: 3, color: '#FFE4E1', emoji: '🍬' },
+            // 食品货物 (globalValue最高：5-10)
+            { id: 'rice', name: '稻米', globalValue: 6, color: '#FFFACD', emoji: '🍚' },
+            { id: 'wine', name: '葡萄酒', globalValue: 4, color: '#8B0000', emoji: '🍷' },
+            { id: 'honey', name: '蜂蜜', globalValue: 5, color: '#FFA500', emoji: '🍯' },
+            { id: 'salt', name: '食盐', globalValue: 7, color: '#F0FFFF', emoji: '🧂' },
+            { id: 'sugar', name: '蔗糖', globalValue: 5, color: '#FFE4E1', emoji: '🍬' },
         ],
+        
+        // 白银配置
+        silverConfig: { id: 'silver', name: '白银', globalValue: 4 },
         
         // 城市固定货物配置 - 每个城市有固定的8种货物和基础兑率
         cityFixedGoods: {},
+        
+        // 城市物价系数列表 - 每个城市有特产、稀缺、普通三种分类
+        cityPriceCoefficients: {},
         
         // 当前行情 - 存储每个城市当前显示的货物和兑率
         currentMarketRates: {},
@@ -1048,8 +1056,8 @@
                 gameState.cityPrices[city.id] = {};
                 
                 gameState.cargoTypes.forEach(cargo => {
-                    // 基础价格 * 城市价格系数 * 随机波动
-                    let price = Math.round(cargo.basePrice * city.priceFactor * (0.9 + Math.random() * 0.2));
+                    // 使用globalValue作为基础价格 * 城市价格系数 * 随机波动
+                    let price = Math.round(cargo.globalValue * city.priceFactor * (0.9 + Math.random() * 0.2));
                     
                     // 如果是特产，价格更高
                     if (city.specialty === cargo.id) {
@@ -1101,11 +1109,11 @@
                 
                 // 首先为普通货物分配基础兑率
                 goodsPool.forEach(goodId => {
-                    // 基础兑率：根据货物基础价格决定，高价值货物兑率低，低价值货物兑率高
+                    // 基础兑率：根据货物globalValue决定，高价值货物兑率低，低价值货物兑率高
                     const cargo = gameState.cargoTypes.find(c => c.id === goodId);
                     if (cargo) {
-                        // 基础兑率：基础价格越高，兑率越低（1-5范围）
-                        let baseRate = Math.max(1, Math.min(5, Math.round(6 - cargo.basePrice / 2)));
+                        // 基础兑率：globalValue越高，兑率越低（1-5范围）
+                        let baseRate = Math.max(1, Math.min(5, Math.round(6 - cargo.globalValue / 2)));
                         // 添加随机波动
                         baseRate = Math.max(1, Math.min(5, baseRate + Math.floor(Math.random() * 3) - 1));
                         fixedGoods[goodId] = baseRate;
@@ -1119,9 +1127,69 @@
                 
                 gameState.cityFixedGoods[city.id] = fixedGoods;
                 
+                // 生成城市物价系数列表
+                generateCityPriceCoefficients(city);
+                
                 // 初始化当前行情
                 refreshCityMarket(city.id);
             });
+        }
+
+        // 生成城市物价系数列表
+        function generateCityPriceCoefficients(city) {
+            const allGoods = gameState.cargoTypes.map(c => c.id);
+            
+            // 随机选择3种特产货物
+            const specialtyGoods = [];
+            while (specialtyGoods.length < 3) {
+                const randomGood = allGoods[Math.floor(Math.random() * allGoods.length)];
+                if (!specialtyGoods.includes(randomGood)) {
+                    specialtyGoods.push(randomGood);
+                }
+            }
+            
+            // 随机选择3种稀缺货物（不能与特产重复）
+            const scarceGoods = [];
+            while (scarceGoods.length < 3) {
+                const randomGood = allGoods[Math.floor(Math.random() * allGoods.length)];
+                if (!specialtyGoods.includes(randomGood) && !scarceGoods.includes(randomGood)) {
+                    scarceGoods.push(randomGood);
+                }
+            }
+            
+            // 为每种货物分配系数
+            const coefficients = {};
+            
+            // 特产货物：系数在-50%～-20%之间浮动（即0.5-0.8）
+            specialtyGoods.forEach(goodId => {
+                const coefficient = 0.5 + Math.random() * 0.3; // 0.5-0.8
+                coefficients[goodId] = { type: 'specialty', value: coefficient };
+            });
+            
+            // 稀缺货物：系数在+20%～+100%之间浮动（即1.2-2.0）
+            scarceGoods.forEach(goodId => {
+                const coefficient = 1.2 + Math.random() * 0.8; // 1.2-2.0
+                coefficients[goodId] = { type: 'scarce', value: coefficient };
+            });
+            
+            // 其他货物视为普通：系数在-20%～+20%之间浮动（即0.8-1.2）
+            allGoods.forEach(goodId => {
+                if (!coefficients[goodId]) {
+                    const coefficient = 0.8 + Math.random() * 0.4; // 0.8-1.2
+                    coefficients[goodId] = { type: 'normal', value: coefficient };
+                }
+            });
+            
+            // 白银的系数在-50%～+50%之间浮动（即0.5-1.5）
+            const silverCoefficient = 0.5 + Math.random() * 1.0; // 0.5-1.5
+            coefficients['silver'] = { type: 'normal', value: silverCoefficient };
+            
+            gameState.cityPriceCoefficients[city.id] = coefficients;
+            
+            // 记录城市物价系数信息
+            console.log(`城市 ${city.name} 物价系数：`);
+            console.log(`特产：${specialtyGoods.map(id => gameState.cargoTypes.find(c => c.id === id)?.name || id).join(', ')}`);
+            console.log(`稀缺：${scarceGoods.map(id => gameState.cargoTypes.find(c => c.id === id)?.name || id).join(', ')}`);
         }
 
         function createTradeCard(color) {
@@ -1289,20 +1357,40 @@
                     ctx.setLineDash([]);
                 }
                 
+                // 检查城市是否已开通市场
+                const hasMarket = city.tradeRouteStack && city.tradeRouteStack.length > 0;
+                
                 // 绘制城市方块（圆角矩形）
                 const cornerRadius = 6;
                 ctx.beginPath();
                 ctx.roundRect(city.x - citySize, city.y - citySize, citySize * 2, citySize * 2, cornerRadius);
-                ctx.fillStyle = city.color + 'CC';
+                
+                // 根据是否开通市场设置不同的填充颜色
+                if (hasMarket) {
+                    // 已开通市场：使用原色，更亮
+                    ctx.fillStyle = city.color + 'FF'; // 完全不透明
+                } else {
+                    // 未开通市场：使用半透明灰色
+                    ctx.fillStyle = 'rgba(128, 128, 128, 0.6)';
+                }
                 ctx.fill();
                 
                 // 绘制城市边框
-                ctx.strokeStyle = '#ffffff';
-                ctx.lineWidth = 2;
+                if (hasMarket) {
+                    // 已开通市场：白色边框
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                } else {
+                    // 未开通市场：灰色虚线边框
+                    ctx.strokeStyle = 'rgba(192, 192, 192, 0.8)';
+                    ctx.lineWidth = 1;
+                    ctx.setLineDash([3, 3]);
+                }
                 ctx.stroke();
+                ctx.setLineDash([]); // 重置虚线
                 
                 // 绘制城市名称（在方块下方）
-                ctx.fillStyle = '#ffffff';
+                ctx.fillStyle = hasMarket ? '#ffffff' : 'rgba(192, 192, 192, 0.9)';
                 ctx.font = 'bold 12px Arial';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'top';
@@ -1310,10 +1398,19 @@
                 
                 // 绘制城市类型标识（港口/内陆）
                 ctx.font = '10px Arial';
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.fillStyle = hasMarket ? 'rgba(255, 255, 255, 0.8)' : 'rgba(192, 192, 192, 0.7)';
                 ctx.textBaseline = 'bottom';
                 const typeText = city.type === 'port' ? '🚢' : '🐫';
                 ctx.fillText(typeText, city.x, city.y - citySize - 4);
+                
+                // 如果已开通市场，在右上角绘制市场标记
+                if (hasMarket) {
+                    ctx.fillStyle = '#FFD700'; // 金色
+                    ctx.font = 'bold 14px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('💰', city.x + citySize - 8, city.y - citySize + 8);
+                }
             });
         }
 
@@ -1425,6 +1522,9 @@
             // 移动到城市后立即刷新行情
             updateMarketDisplay();
             updateCargoHoldDisplay();
+            
+            // 检查是否需要自动切换模式
+            autoSwitchModeIfNeeded();
 
             if (moveCost > 0) {
                 addLog(`移动到 ${city.name}，本回合已移动，消耗所有行动力`, 'move');
@@ -1640,6 +1740,44 @@
             if (gameState.player.positionType !== 'city') return false;
             const city = getCityById(gameState.player.position);
             return city && city.type === 'port';
+        }
+
+        // 检查城市是否只连接海路
+        function isCityOnlySeaConnected(cityId) {
+            const city = getCityById(cityId);
+            if (!city) return false;
+            
+            // 获取城市的所有连接
+            const connections = gameState.map.connections.filter(conn => 
+                conn.from === cityId || conn.to === cityId
+            );
+            
+            if (connections.length === 0) return false; // 没有连接
+            
+            // 检查是否所有连接都是海路
+            const allSeaRoutes = connections.every(conn => {
+                const fromCity = getCityById(conn.from);
+                const toCity = getCityById(conn.to);
+                return fromCity && toCity && fromCity.type === 'port' && toCity.type === 'port';
+            });
+            
+            return allSeaRoutes;
+        }
+
+        // 自动切换模式：如果城市只连接海路，自动切换到帆船模式
+        function autoSwitchModeIfNeeded() {
+            if (gameState.player.positionType !== 'city') return;
+            
+            const cityId = gameState.player.position;
+            const isOnlySeaConnected = isCityOnlySeaConnected(cityId);
+            
+            if (isOnlySeaConnected && gameState.player.mode === 'camel') {
+                // 城市只连接海路，但当前是骆驼模式，自动切换到帆船模式
+                gameState.player.mode = 'ship';
+                addLog(`⚠️ ${getCityById(cityId).name} 只连接海路，已自动切换到帆船形态`, 'system');
+                updateUI();
+                renderMap();
+            }
         }
 
         function toggleMode() {
@@ -1872,25 +2010,28 @@
                 if (result === '事件') {
                     const randomEventIndex = Math.floor(Math.random() * gameState.events.length);
                     const event = gameState.events[randomEventIndex];
-                    
+
                     addLog(`🎲 投出: ${result} - ${event.title}`, 'event');
                     addLog(`📖 ${event.description}`, 'event');
                     addLog(`⚡ 效果: ${event.effect}`, 'event');
-                    
+
                     showEventDialog(event.title, event.description, event.effect, event);
                 } else {
                     const actionPoints = parseInt(result);
                     gameState.player.actionPoints = actionPoints;
                     gameState.player.maxActionPoints = actionPoints;
-                    
+
                     addLog(`🎲 投出: ${result} - 获得 ${actionPoints} 点行动力`, 'system');
                     addLog(`💪 本回合可以移动 ${actionPoints} 格`, 'system');
-                    
+
                 }
-                
+
                 updateUI();
                 updateMoveControls();
                 renderMap();
+                
+                // 点击骰子后检查是否需要自动切换模式
+                autoSwitchModeIfNeeded();
             }, 1000);
         }
 
@@ -2404,40 +2545,74 @@
             const city = getCityById(cityId);
             if (!city) return;
 
-            // 获取城市的固定货物
-            const fixedGoods = gameState.cityFixedGoods[cityId];
-            if (!fixedGoods) {
-                console.error(`城市 ${cityId} 没有固定货物配置`);
+            // 获取城市的物价系数
+            const coefficients = gameState.cityPriceCoefficients[cityId];
+            if (!coefficients) {
+                console.error(`城市 ${cityId} 没有物价系数配置`);
                 return;
             }
 
-            // 从固定货物中随机选择4种货物（白银总是在第一格）
-            const fixedGoodsList = Object.keys(fixedGoods).filter(id => id !== 'silver');
-            const selectedGoods = ['silver']; // 白银总是第一个
+            // 按照特定顺序选择货物：白银、普通、稀缺、特产
+            const selectedGoods = ['silver']; // 第一格：白银
             
-            // 随机选择3种不同的其他货物
-            while (selectedGoods.length < 4 && selectedGoods.length <= fixedGoodsList.length) {
-                const randomIndex = Math.floor(Math.random() * fixedGoodsList.length);
-                const goodId = fixedGoodsList[randomIndex];
-                if (!selectedGoods.includes(goodId)) {
-                    selectedGoods.push(goodId);
-                }
+            // 获取所有货物，按类型分类
+            const allGoods = gameState.cargoTypes.map(c => c.id);
+            const normalGoods = allGoods.filter(goodId => 
+                coefficients[goodId] && coefficients[goodId].type === 'normal' && goodId !== 'silver'
+            );
+            const scarceGoods = allGoods.filter(goodId => 
+                coefficients[goodId] && coefficients[goodId].type === 'scarce'
+            );
+            const specialtyGoods = allGoods.filter(goodId => 
+                coefficients[goodId] && coefficients[goodId].type === 'specialty'
+            );
+
+            // 第二格：随机选择一个普通货物
+            if (normalGoods.length > 0) {
+                const randomNormal = normalGoods[Math.floor(Math.random() * normalGoods.length)];
+                selectedGoods.push(randomNormal);
             }
 
-            // 为每种货物生成浮动兑率（基础兑率±2）
+            // 第三格：随机选择一个稀缺货物
+            if (scarceGoods.length > 0) {
+                const randomScarce = scarceGoods[Math.floor(Math.random() * scarceGoods.length)];
+                selectedGoods.push(randomScarce);
+            }
+
+            // 第四格：随机选择一个特产货物
+            if (specialtyGoods.length > 0) {
+                const randomSpecialty = specialtyGoods[Math.floor(Math.random() * specialtyGoods.length)];
+                selectedGoods.push(randomSpecialty);
+            }
+
+            // 如果某种类型货物不足，用其他类型补充
+            while (selectedGoods.length < 4) {
+                const allAvailableGoods = allGoods.filter(goodId => !selectedGoods.includes(goodId));
+                if (allAvailableGoods.length === 0) break;
+                const randomGood = allAvailableGoods[Math.floor(Math.random() * allAvailableGoods.length)];
+                selectedGoods.push(randomGood);
+            }
+
+            // 计算每种货物的兑率：全局兑率 × 城市货物系数
             const marketRates = {};
             selectedGoods.forEach(goodId => {
-                // 获取基础兑率
-                const baseRate = fixedGoods[goodId] || 1;
-                // 在基础兑率±2范围内浮动
-                const fluctuation = Math.floor(Math.random() * 5) - 2; // -2, -1, 0, 1, 2
-                let currentRate = baseRate + fluctuation;
-                // 确保兑率在合理范围内 (1-5)
-                currentRate = Math.max(1, Math.min(5, currentRate));
+                let globalValue;
+                if (goodId === 'silver') {
+                    globalValue = gameState.silverConfig.globalValue;
+                } else {
+                    const cargo = gameState.cargoTypes.find(c => c.id === goodId);
+                    globalValue = cargo ? cargo.globalValue : 5;
+                }
+
+                const coefficient = coefficients[goodId] ? coefficients[goodId].value : 1.0;
+                let currentRate = Math.round(globalValue * coefficient);
+
+                // 确保兑率在合理范围内 (1-10)
+                currentRate = Math.max(1, Math.min(10, currentRate));
                 marketRates[goodId] = currentRate;
             });
 
-            // 保存当前行情（使用有序对象，确保白银在第一位）
+            // 保存当前行情（使用有序对象，确保显示顺序）
             const orderedMarketRates = {};
             selectedGoods.forEach(goodId => {
                 orderedMarketRates[goodId] = marketRates[goodId];
@@ -2448,7 +2623,14 @@
             const changedGoods = selectedGoods.map(goodId => {
                 if (goodId === 'silver') return '白银';
                 const cargoType = gameState.cargoTypes.find(c => c.id === goodId);
-                return cargoType ? cargoType.name : goodId;
+                const coefficient = coefficients[goodId];
+                let typeText = '';
+                if (coefficient) {
+                    if (coefficient.type === 'specialty') typeText = ' (特产)';
+                    else if (coefficient.type === 'scarce') typeText = ' (稀缺)';
+                    else typeText = ' (普通)';
+                }
+                return `${cargoType ? cargoType.name : goodId}${typeText}`;
             }).join('、');
             
             addLog(`🔄 ${city.name} 行情刷新：${changedGoods}`, 'trade');
@@ -2526,6 +2708,9 @@
             gameState.player.silver += 2;
             addLog(`自动开启 ${city.name} 贸易路线，奖励 2 银锭`, 'trade');
             addLog(`当前银两: ${gameState.player.silver} 两`, 'system');
+            
+            // 开通市场后立即刷新地图，更新城市外观
+            renderMap();
         }
 
         function updateMarketDisplay() {
@@ -2741,12 +2926,12 @@
                     const worldX = (mouseX - gameState.map.offsetX) / gameState.map.scale;
                     const worldY = (mouseY - gameState.map.offsetY) / gameState.map.scale;
                     
-                    // 检查是否悬停在可到达的城市上
+                    // 检查是否悬停在城市上（包括所有城市，不仅仅是可到达的）
                     const hoveredCity = gameState.map.cities.find(city => {
                         const dx = city.x - worldX;
                         const dy = city.y - worldY;
                         const distance = Math.sqrt(dx * dx + dy * dy);
-                        return distance <= 30 && isCityReachable(city.id); // 城市半径20 + 10像素容差
+                        return distance <= 30; // 城市半径20 + 10像素容差
                     });
                     
                     // 检查是否悬停在可到达的格子上
@@ -2762,6 +2947,84 @@
                         canvas.style.cursor = 'pointer';
                     } else {
                         canvas.style.cursor = 'grab';
+                    }
+                    
+                    // 显示城市悬停提示
+                    const tooltip = document.getElementById('cityTooltip');
+                    if (hoveredCity) {
+                        // 获取城市行情信息
+                        const marketRates = getMarketRates(hoveredCity);
+                        const hasMarket = hoveredCity.tradeRouteStack && hoveredCity.tradeRouteStack.length > 0;
+                        
+                        // 构建提示内容
+                        let tooltipContent = `<div style="font-weight: bold; margin-bottom: 5px; color: ${hasMarket ? '#FFD700' : '#CCCCCC'}">${hoveredCity.name}</div>`;
+                        tooltipContent += `<div style="font-size: 11px; margin-bottom: 8px;">${hoveredCity.type === 'port' ? '🚢 港口' : '🐫 内陆'} ${hasMarket ? '💰 已开通市场' : '🔒 未开通市场'}</div>`;
+                        
+                        // 显示当前行情（如果有）
+                        if (hasMarket && marketRates && Object.keys(marketRates).length > 0) {
+                            tooltipContent += `<div style="border-top: 1px solid rgba(255,255,255,0.2); padding-top: 5px; margin-top: 5px;">`;
+                            tooltipContent += `<div style="font-size: 11px; color: #4a90e2; margin-bottom: 3px;">当前行情：</div>`;
+                            
+                            Object.entries(marketRates).forEach(([goodId, rate]) => {
+                                let emoji, name;
+                                if (goodId === 'silver') {
+                                    emoji = '⚪';
+                                    name = '白银';
+                                } else {
+                                    const cargoType = gameState.cargoTypes.find(c => c.id === goodId);
+                                    emoji = cargoType ? cargoType.emoji : '📦';
+                                    name = cargoType ? cargoType.name : goodId;
+                                }
+                                
+                                // 获取货物类型信息
+                                const coefficients = gameState.cityPriceCoefficients[hoveredCity.id];
+                                let typeText = '';
+                                if (coefficients && coefficients[goodId]) {
+                                    if (coefficients[goodId].type === 'specialty') typeText = ' (特产)';
+                                    else if (coefficients[goodId].type === 'scarce') typeText = ' (稀缺)';
+                                    else typeText = ' (普通)';
+                                }
+                                
+                                tooltipContent += `<div style="display: flex; justify-content: space-between; font-size: 10px; margin-bottom: 2px;">`;
+                                tooltipContent += `<span>${emoji} ${name}${typeText}</span>`;
+                                tooltipContent += `<span style="color: #FFD700;">兑率: ${rate}</span>`;
+                                tooltipContent += `</div>`;
+                            });
+                            
+                            tooltipContent += `</div>`;
+                        } else if (!hasMarket) {
+                            tooltipContent += `<div style="border-top: 1px solid rgba(255,255,255,0.2); padding-top: 5px; margin-top: 5px;">`;
+                            tooltipContent += `<div style="font-size: 11px; color: #CCCCCC;">未开通市场，无法查看行情</div>`;
+                            tooltipContent += `<div style="font-size: 10px; color: #999999;">移动到该城市后自动开通</div>`;
+                            tooltipContent += `</div>`;
+                        }
+                        
+                        tooltip.innerHTML = tooltipContent;
+                        tooltip.style.display = 'block';
+                        
+                        // 定位提示框（在鼠标右下方）
+                        const tooltipWidth = 250;
+                        const tooltipHeight = tooltip.offsetHeight;
+                        const offsetX = 15;
+                        const offsetY = 15;
+                        
+                        let left = mouseX + offsetX;
+                        let top = mouseY + offsetY;
+                        
+                        // 确保提示框不超出屏幕边界
+                        const container = document.querySelector('.map-container');
+                        if (left + tooltipWidth > container.clientWidth) {
+                            left = mouseX - tooltipWidth - offsetX;
+                        }
+                        if (top + tooltipHeight > container.clientHeight) {
+                            top = mouseY - tooltipHeight - offsetY;
+                        }
+                        
+                        tooltip.style.left = `${left}px`;
+                        tooltip.style.top = `${top}px`;
+                    } else {
+                        // 隐藏提示框
+                        tooltip.style.display = 'none';
                     }
                 }
             });
@@ -2818,6 +3081,12 @@
             canvas.addEventListener('mouseleave', () => {
                 gameState.map.isDragging = false;
                 canvas.style.cursor = 'grab';
+                
+                // 隐藏提示框
+                const tooltip = document.getElementById('cityTooltip');
+                if (tooltip) {
+                    tooltip.style.display = 'none';
+                }
             });
             
             window.addEventListener('resize', handleResize);
