@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>地图优化测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            line-height: 1.6;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+        .success {
+            color: green;
+            font-weight: bold;
+        }
+        .error {
+            color: red;
+            font-weight: bold;
+        }
+        .info {
+            color: blue;
+        }
+    </style>
+</head>
+<body>
+    <h1>地图优化测试</h1>
+    
+    <div class="test-section">
+        <h2>测试说明</h2>
+        <p>此测试验证地图显示优化的两个功能：</p>
+        <ol>
+            <li>区分"已开通市场"和"未开通市场"的城市外观</li>
+            <li>鼠标悬停到城市时显示当前城市行情</li>
+        </ol>
+    </div>
+    
+    <div class="test-section">
+        <h2>测试步骤</h2>
+        <ol>
+            <li>打开 <a href="interactive-map-v3.html" target="_blank">interactive-map-v3.html</a></li>
+            <li>观察地图上的城市显示：已开通市场的城市应该显示为彩色，未开通市场的城市显示为灰色</li>
+            <li>已开通市场的城市右上角应该有💰标记</li>
+            <li>将鼠标悬停在任意城市上，应该弹出提示框显示城市信息和当前行情</li>
+            <li>对于已开通市场的城市，提示框应该显示4种货物的兑率（包括白银）</li>
+            <li>对于未开通市场的城市，提示框应该显示"未开通市场，无法查看行情"</li>
+        </ol>
+    </div>
+    
+    <div class="test-section">
+        <h2>预期结果</h2>
+        <ul>
+            <li class="success">✓ 已开通市场和未开通市场的城市外观有明显区别</li>
+            <li class="success">✓ 鼠标悬停时显示城市信息提示框</li>
+            <li class="success">✓ 提示框包含城市名称、类型、市场状态</li>
+            <li class="success">✓ 已开通市场的城市显示当前行情（4种货物）</li>
+            <li class="success">✓ 未开通市场的城市显示相应提示</li>
+            <li class="success">✓ 提示框位置正确，不超出屏幕边界</li>
+        </ul>
+    </div>
+    
+    <div class="test-section">
+        <h2>技术实现细节</h2>
+        <ul>
+            <li><span class="info">drawCities函数</span>：根据city.tradeRouteStack判断是否已开通市场，使用不同颜色和样式</li>
+            <li><span class="info">initMapInteractions函数</span>：添加鼠标悬停事件处理，显示城市行情提示</li>
+            <li><span class="info">cityTooltip元素</span>：用于显示悬停提示的HTML元素</li>
+            <li><span class="info">getMarketRates函数</span>：获取城市当前行情数据</li>
+            <li><span class="info">城市物价系数系统</span>：每个城市有特产、稀缺、普通三种货物分类</li>
+        </ul>
+    </div>
+    
+    <div class="test-section">
+        <h2>运行测试</h2>
+        <p>点击以下链接打开游戏页面进行测试：</p>
+        <p><a href="interactive-map-v3.html" target="_blank" style="font-size: 18px; font-weight: bold;">🚀 打开丝绸之路游戏进行测试</a></p>
+        <p>测试完成后，请检查以下功能：</p>
+        <ol>
+            <li>地图上不同城市的颜色差异（彩色 vs 灰色）</li>
+            <li>已开通市场城市的💰标记</li>
+            <li>鼠标悬停提示框的显示和内容</li>
+            <li>提示框的位置调整（不超出屏幕）</li>
+        </ol>
+    </div>
+</body>
+</html>

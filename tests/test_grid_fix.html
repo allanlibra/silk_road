@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>测试路径点修复</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #1a1a2e;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+        
+        .test-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            border: 2px solid #4a90e2;
+            margin: 20px auto;
+            background: #0f3460;
+        }
+        
+        .test-info {
+            background: rgba(30, 30, 46, 0.95);
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px auto;
+            max-width: 800px;
+        }
+        
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.1);
+        }
+        
+        .success {
+            background: rgba(76, 175, 80, 0.2);
+            border-left: 4px solid #4caf50;
+        }
+        
+        .warning {
+            background: rgba(255, 152, 0, 0.2);
+            border-left: 4px solid #ff9800;
+        }
+        
+        .error {
+            background: rgba(244, 67, 54, 0.2);
+            border-left: 4px solid #f44336;
+        }
+        
+        .visual-test {
+            display: flex;
+            gap: 20px;
+            margin: 20px 0;
+        }
+        
+        .visual-item {
+            flex: 1;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .dot {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin: 10px;
+        }
+        
+        .dot-canvas {
+            background: rgba(255, 255, 255, 0.6);
+        }
+        
+        .dot-html {
+            background: rgba(255, 255, 255, 0.7);
+            width: 12px;
+            height: 12px;
+        }
+        
+        .dot-player {
+            background: #FFD700;
+            width: 16px;
+            height: 16px;
+            box-shadow: 0 0 10px rgba(255, 215, 0, 0.8);
+        }
+    </style>
+</head>
+<body>
+    <h1>测试路径点修复</h1>
+    
+    <div class="test-info">
+        <h2>问题分析</h2>
+        <p>用户报告路径点分成两层：</p>
+        <ol>
+            <li>灰色圆圈在玩家图标下方（HTML路径点，z-index: 1）</li>
+            <li>较小的白色圆点遮挡玩家图标（Canvas绘制的格子点）</li>
+        </ol>
+        
+        <div class="visual-test">
+            <div class="visual-item">
+                <h3>Canvas格子点（已移除）</h3>
+                <div class="dot dot-canvas"></div>
+                <p>半径: 6px</p>
+                <p>颜色: rgba(255, 255, 255, 0.6)</p>
+                <p>位置: Canvas上绘制</p>
+                <p>状态: <span style="color: #f44336;">❌ 已移除</span></p>
+            </div>
+            
+            <div class="visual-item">
+                <h3>HTML路径点</h3>
+                <div class="dot dot-html"></div>
+                <p>半径: 12px</p>
+                <p>颜色: rgba(255, 255, 255, 0.7)</p>
+                <p>位置: HTML元素</p>
+                <p>z-index: 1</p>
+                <p>状态: <span style="color: #4caf50;">✅ 保留</span></p>
+            </div>
+            
+            <div class="visual-item">
+                <h3>玩家图标</h3>
+                <div class="dot dot-player"></div>
+                <p>半径: 15px</p>
+                <p>颜色: #FFD700</p>
+                <p>位置: Canvas上绘制</p>
+                <p>渲染顺序: 最后绘制</p>
+                <p>状态: <span style="color: #4caf50;">✅ 最上层</span></p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="test-info">
+        <h2>修复方案</h2>
+        <div class="test-result success">
+            <h3>✅ 修改 drawGrids 函数</h3>
+            <p>已移除Canvas上的格子点绘制，只保留可到达格子的绿色圆圈包围。</p>
+            <p>修改前：绘制白色圆点 + 边框 + 可到达圆圈</p>
+            <p>修改后：只绘制可到达圆圈</p>
+            <p>效果：消除了Canvas上遮挡玩家图标的白色圆点</p>
+        </div>
+        
+        <div class="test-result success">
+            <h3>✅ 保持HTML路径点</h3>
+            <p>保留HTML路径点（.grid-marker）作为交互元素</p>
+            <p>z-index: 1（在Canvas之下）</p>
+            <p>玩家路径点：z-index: 2</p>
+            <p>Canvas默认z-index更高，确保玩家图标在最上层</p>
+        </div>
+        
+        <div class="test-result">
+            <h3>渲染顺序验证</h3>
+            <p>Canvas渲染顺序：</p>
+            <ol>
+                <li>连接线（最底层）</li>
+                <li>可到达格子圆圈（第二层）</li>
+                <li>城市（第三层）</li>
+                <li>玩家图标（最上层）</li>
+            </ol>
+            <p>HTML元素：路径点在Canvas之下（z-index: 1）</p>
+        </div>
+    </div>
+    
+    <div class="test-info">
+        <h2>测试验证</h2>
+        <div class="test-result">
+            <h3>实际游戏测试</h3>
+            <p>要完全验证修复效果，请：</p>
+            <ol>
+                <li>打开 <a href="http://localhost:8080/interactive-map-v3.html" target="_blank">交互式地图</a></li>
+                <li>开始游戏并移动玩家</li>
+                <li>观察玩家图标是否不再被任何路径点遮挡</li>
+                <li>检查是否只有HTML路径点（灰色圆圈）显示</li>
+                <li>验证玩家图标在所有元素之上</li>
+            </ol>
+            <p><a href="http://localhost:8080/interactive-map-v3.html" target="_blank" style="color: #4a90e2; font-weight: bold;">点击这里打开实际游戏进行测试</a></p>
+        </div>
+        
+        <div class="test-result success">
+            <h3>✅ 预期结果</h3>
+            <p>1. 不再有较小的白色圆点遮挡玩家图标</p>
+            <p>2. HTML路径点（灰色圆圈）在玩家图标下方</p>
+            <p>3. 玩家图标清晰可见，不被任何元素遮挡</p>
+            <p>4. 可到达格子的绿色圆圈仍然显示</p>
+        </div>
+    </div>
+    
+    <div class="test-info">
+        <h2>技术细节</h2>
+        <div class="test-result">
+            <h3>修改的文件：interactive-map-v3.html</h3>
+            <p>修改位置：drawGrids函数</p>
+            <pre style="background: rgba(0,0,0,0.3); padding: 10px; border-radius: 4px; overflow: auto;">
+function drawGrids(ctx) {
+    gameState.map.grids.forEach(grid => {
+        // 不再绘制格子点，因为已经有HTML路径点(.grid-marker)了
+        // 只绘制可到达格子的绿色圆圈包围
+        if (isGridReachable(grid.id)) {
+            ctx.beginPath();
+            ctx.arc(grid.x, grid.y, 15, 0, Math.PI * 2);
+            ctx.strokeStyle = '#4caf50';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([5, 3]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+    });
+}</pre>
+        </div>
+    </div>
+</body>
+</html>

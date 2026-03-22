@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多人游戏模式测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            line-height: 1.6;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+        .success {
+            color: green;
+            font-weight: bold;
+        }
+        .error {
+            color: red;
+            font-weight: bold;
+        }
+        .info {
+            color: blue;
+        }
+        .steps {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .player-colors {
+            display: flex;
+            gap: 10px;
+            margin: 10px 0;
+        }
+        .color-sample {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: 2px solid #333;
+        }
+        .feature-list {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin: 10px 0;
+        }
+        .feature-card {
+            border: 1px solid #ddd;
+            padding: 10px;
+            border-radius: 5px;
+            background: #f9f9f9;
+        }
+    </style>
+</head>
+<body>
+    <h1>多人游戏模式测试</h1>
+    
+    <div class="test-section">
+        <h2>测试目标</h2>
+        <p>验证多人游戏模式的完整功能：</p>
+        <ol>
+            <li>游戏开始时弹出玩家选择窗口</li>
+            <li>支持2-4名玩家，不同颜色标记</li>
+            <li>当前活动玩家用彩色显示，其他玩家用灰色显示</li>
+            <li>多名玩家到达同一地点时，头像堆叠显示</li>
+            <li>最先开始回合的玩家显示在最上面</li>
+            <li>完整的回合切换系统</li>
+        </ol>
+    </div>
+    
+    <div class="test-section">
+        <h2>玩家颜色配置</h2>
+        <div class="player-colors">
+            <div>
+                <div class="color-sample" style="background: #FF6B6B;"></div>
+                <div>玩家1 - 红色</div>
+            </div>
+            <div>
+                <div class="color-sample" style="background: #4ECDC4;"></div>
+                <div>玩家2 - 青色</div>
+            </div>
+            <div>
+                <div class="color-sample" style="background: #FFD166;"></div>
+                <div>玩家3 - 黄色</div>
+            </div>
+            <div>
+                <div class="color-sample" style="background: #06D6A0;"></div>
+                <div>玩家4 - 绿色</div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>功能特性</h2>
+        <div class="feature-list">
+            <div class="feature-card">
+                <strong>🎮 玩家选择窗口</strong><br>
+                <span>游戏开始时弹出独立窗口</span><br>
+                <span>支持2-4人游戏和单人游戏</span><br>
+                <span>不同颜色标记不同玩家</span>
+            </div>
+            <div class="feature-card">
+                <strong>🎨 玩家显示系统</strong><br>
+                <span>当前活动玩家：彩色显示</span><br>
+                <span>其他玩家：灰色半透明显示</span><br>
+                <span>玩家编号和名称显示</span>
+            </div>
+            <div class="feature-card">
+                <strong>📊 堆叠显示系统</strong><br>
+                <span>多名玩家在同一地点时堆叠显示</span><br>
+                <span>当前活动玩家在最上面</span><br>
+                <span>显示堆叠人数标记</span>
+            </div>
+            <div class="feature-card">
+                <strong>🔄 回合切换系统</strong><br>
+                <span>点击"结束回合"切换到下一个玩家</span><br>
+                <span>自动重置行动力和交易状态</span><br>
+                <span>回合计数和日志记录</span>
+            </div>
+            <div class="feature-card">
+                <strong>🗺️ 地图交互</strong><br>
+                <span>每个玩家独立的位置和状态</span><br>
+                <span>根据当前玩家显示可移动路线</span><br>
+                <span>城市悬停提示显示当前玩家信息</span>
+            </div>
+            <div class="feature-card">
+                <strong>💰 独立经济系统</strong><br>
+                <span>每个玩家独立的银两和货物</span><br>
+                <span>独立的交易状态和行动力</span><br>
+                <span>独立的模式（骆驼/帆船）</span>
+            </div>
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>测试步骤</h2>
+        <div class="steps">
+            <ol>
+                <li>打开 <a href="interactive-map-v3.html" target="_blank">interactive-map-v3.html</a></li>
+                <li>观察：游戏开始时应该显示玩家选择窗口</li>
+                <li>选择"2人游戏"或"3人游戏"或"4人游戏"</li>
+                <li>观察：地图上应该显示多个玩家，每个玩家在不同城市</li>
+                <li>观察：当前活动玩家（玩家1）应该用彩色显示，其他玩家用灰色显示</li>
+                <li>点击骰子开始游戏，获得行动力</li>
+                <li>尝试移动到其他城市，验证只有当前活动玩家可以移动</li>
+                <li>点击"结束回合"按钮，切换到下一个玩家</li>
+                <li>观察：当前活动玩家应该切换到下一个玩家（玩家2）</li>
+                <li>观察：玩家2应该变为彩色，玩家1变为灰色</li>
+                <li>尝试让多个玩家移动到同一个城市：</li>
+                <ul>
+                    <li>玩家1移动到某个城市</li>
+                    <li>结束玩家1的回合</li>
+                    <li>玩家2也移动到同一个城市</li>
+                    <li>观察：两个玩家的头像应该堆叠在一起</li>
+                    <li>观察：当前活动玩家（玩家2）应该显示在最上面</li>
+                    <li>观察：应该显示"2人"标记</li>
+                </ul>
+                <li>继续测试3-4人游戏，验证所有功能正常工作</li>
+                <li>测试单人游戏模式，验证兼容性</li>
+            </ol>
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>预期结果</h2>
+        <ul>
+            <li class="success">✓ 游戏开始时显示玩家选择窗口</li>
+            <li class="success">✓ 可以选择2-4人游戏或单人游戏</li>
+            <li class="success">✓ 不同玩家用不同颜色标记</li>
+            <li class="success">✓ 当前活动玩家彩色显示</li>
+            <li class="success">✓ 其他玩家灰色半透明显示</li>
+            <li class="success">✓ 玩家头像显示玩家编号和名称</li>
+            <li class="success">✓ 点击"结束回合"切换到下一个玩家</li>
+            <li class="success">✓ 回合切换时重置行动力和交易状态</li>
+            <li class="success">✓ 日志显示回合切换信息</li>
+            <li class="success">✓ 多名玩家在同一地点时堆叠显示</li>
+            <li class="success">✓ 当前活动玩家显示在最上面</li>
+            <li class="success">✓ 堆叠时显示人数标记</li>
+            <li class="success">✓ 每个玩家有独立的经济状态</li>
+            <li class="success">✓ 每个玩家有独立的模式状态</li>
+            <li class="success">✓ 地图交互只影响当前活动玩家</li>
+        </ul>
+    </div>
+    
+    <div class="test-section">
+        <h2>技术实现</h2>
+        <ul>
+            <li><span class="info">游戏状态重构</span>：将单个player对象改为players数组</li>
+            <li><span class="info">玩家选择窗口</span>：HTML/CSS实现，支持2-4人选择</li>
+            <li><span class="info">玩家显示系统</span>：drawPlayer函数支持多个玩家和堆叠显示</li>
+            <li><span class="info">回合切换系统</span>：switchToNextPlayer函数管理玩家切换</li>
+            <li><span class="info">堆叠算法</span>：按位置分组，按回合顺序排序显示</li>
+            <li><span class="info">玩家数据独立</span>：每个玩家有独立的position、silver、cargo等</li>
+            <li><span class="info">UI更新系统</span>：updateUI函数显示当前玩家信息</li>
+        </ul>
+        
+        <h3>核心代码：</h3>
+        <pre>
+// 开始游戏并初始化玩家
+function startGameWithPlayers(playerCount) {
+    // 初始化玩家数组
+    gameState.players = [];
+    for (let i = 0; i < playerCount; i++) {
+        gameState.players.push({
+            id: i,
+            name: PLAYER_NAMES[i],
+            color: PLAYER_COLORS[i],
+            position: null,
+            positionType: null,
+            actionPoints: 0,
+            maxActionPoints: 0,
+            mode: 'camel',
+            silver: 50,
+            turn: 1,
+            isMoving: false,
+            selectedPath: null,
+            cargo: [],
+            tradeCards: [],
+            tradeSelection: { sourceId: null, targetId: null, sourceSide: null, targetSide: null },
+            hasTradedThisTurn: false,
+        });
+    }
+    
+    // 设置当前玩家索引
+    gameState.currentPlayerIndex = 0;
+    gameState.totalTurns = 1;
+    
+    // 为每个玩家设置随机起始位置
+    const availableCities = [...gameState.map.cities];
+    gameState.players.forEach(player => {
+        if (availableCities.length > 0) {
+            const randomIndex = Math.floor(Math.random() * availableCities.length);
+            const startCity = availableCities.splice(randomIndex, 1)[0];
+            player.position = startCity.id;
+            player.positionType = 'city';
+            player.tradeCards = generateInitialTradeCards();
+        }
+    });
+}
+
+// 绘制堆叠的玩家
+function drawPlayer(ctx) {
+    // 按位置分组玩家
+    const playersByPosition = {};
+    
+    // 将玩家按位置分组
+    gameState.players.forEach((player, index) => {
+        const positionKey = `${player.positionType}:${player.position}`;
+        if (!playersByPosition[positionKey]) {
+            playersByPosition[positionKey] = [];
+        }
+        playersByPosition[positionKey].push({ player, index });
+    });
+    
+    // 绘制每个位置的玩家
+    Object.values(playersByPosition).forEach(positionGroup => {
+        // 按回合顺序排序：当前活动玩家在最上面
+        positionGroup.sort((a, b) => {
+            if (a.index === gameState.currentPlayerIndex) return -1;
+            if (b.index === gameState.currentPlayerIndex) return 1;
+            return a.index - b.index;
+        });
+        
+        // 绘制堆叠的玩家
+        positionGroup.forEach(({ player, index }, stackIndex) => {
+            // 计算偏移量，使玩家图标堆叠显示
+            const offsetX = stackIndex * 8;
+            const offsetY = stackIndex * 8;
+            
+            // 如果是当前活动玩家，用彩色显示，否则用灰色显示
+            const isCurrentPlayer = index === gameState.currentPlayerIndex;
+            const playerColor = isCurrentPlayer ? player.color : '#888888';
+            const playerOpacity = isCurrentPlayer ? 0.9 : 0.6;
+            
+            // 绘制玩家标记
+            ctx.beginPath();
+            ctx.arc(playerX, playerY, 15, 0, Math.PI * 2);
+            ctx.fillStyle = playerColor.replace(')', `, ${playerOpacity})`).replace('rgb', 'rgba');
+            ctx.fill();
+            
+            // 如果有多名玩家，显示堆叠数量
+            if (positionGroup.length > 1 && stackIndex === positionGroup.length - 1) {
+                ctx.fillText(`${positionGroup.length}人`, playerX + 20, playerY - 20);
+            }
+        });
+    });
+}
+        </pre>
+    </div>
+    
+    <div class="test-section">
+        <h2>运行测试</h2>
+        <p>点击以下链接打开游戏页面进行测试：</p>
+        <p><a href="interactive-map-v3.html" target="_blank" style="font-size: 18px; font-weight: bold;">🚀 打开丝绸之路多人游戏进行测试</a></p>
+        
+        <h3>快速测试流程：</h3>
+        <div class="steps">
+            <p><strong>1. 初始状态测试：</strong></p>
+            <ul>
+                <li>打开游戏，看到玩家选择窗口</li>
+                <li>选择"2人游戏"</li>
+                <li>观察地图上显示2个玩家在不同城市</li>
+                <li>玩家1彩色显示，玩家2灰色显示</li>
+            </ul>
+            
+            <p><strong>2. 回合切换测试：</strong></p>
+            <ul>
+                <li>玩家1点击骰子，获得行动力</li>
+                <li>玩家1移动到其他城市</li>
+                <li>点击"结束回合"</li>
+                <li>观察切换到玩家2，玩家2变为彩色</li>
+                <li>玩家2点击骰子，获得行动力</li>
+            </ul>
+            
+            <p><strong>3. 堆叠显示测试：</strong></p>
+            <ul>
+                <li>玩家2移动到玩家1所在的城市</li>
+                <li>观察两个玩家头像堆叠在一起</li>
+                <li>玩家2（当前活动玩家）显示在最上面</li>
+                <li>观察显示"2人"标记</li>
+            </ul>
+            
+            <p><strong>4. 多人游戏测试：</strong></p>
+            <ul>
+                <li>重新开始游戏，选择"4人游戏"</li>
+                <li>验证所有4个玩家正确显示</li>
+                <li>测试回合切换顺序（1→2→3→4→1）</li>
+                <li>测试多个玩家堆叠在同一城市</li>
+            </ul>
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>注意事项</h2>
+        <ul>
+            <li>多人游戏模式下，每个玩家有独立的经济状态</li>
+            <li>只有当前活动玩家可以移动和交易</li>
+            <li>玩家堆叠时，当前活动玩家总是显示在最上面</li>
+            <li>回合切换时，行动力和交易状态会重置</li>
+            <li>玩家颜色固定：红、青、黄、绿</li>
+            <li>单人游戏模式仍然可用，作为兼容性选项</li>
+            <li>所有之前的游戏功能（交易、市场、自动模式切换等）都保持兼容</li>
+        </ul>
+    </div>
+</body>
+</html>

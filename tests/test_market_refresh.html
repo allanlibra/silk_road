@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>市场刷新测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            line-height: 1.6;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+        .success {
+            color: green;
+            font-weight: bold;
+        }
+        .error {
+            color: red;
+            font-weight: bold;
+        }
+        .info {
+            color: blue;
+        }
+        .steps {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>市场刷新功能测试</h1>
+    
+    <div class="test-section">
+        <h2>测试目标</h2>
+        <p>验证在开通一个城市的市场之后，地图上的城市外观会立即刷新。</p>
+        <p>修改内容：在 <code>ensureCityTradeRouteOpen</code> 函数中添加了 <code>renderMap()</code> 调用。</p>
+    </div>
+    
+    <div class="test-section">
+        <h2>测试步骤</h2>
+        <div class="steps">
+            <ol>
+                <li>打开 <a href="interactive-map-v3.html" target="_blank">interactive-map-v3.html</a></li>
+                <li>观察地图上的城市显示：初始状态下，所有城市应该显示为灰色（未开通市场）</li>
+                <li>点击骰子开始游戏，获得行动力</li>
+                <li>点击任意一个可到达的城市（绿色方框包围的城市）</li>
+                <li>观察日志：应该显示"自动开启 [城市名] 贸易路线，奖励 2 银锭"</li>
+                <li>观察地图：被点击的城市应该立即从灰色变为彩色，右上角显示💰标记</li>
+                <li>将鼠标悬停到该城市上，应该显示"已开通市场"和当前行情</li>
+                <li>重复步骤4-7，开通其他城市市场，验证每个城市都会立即刷新外观</li>
+            </ol>
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>预期结果</h2>
+        <ul>
+            <li class="success">✓ 未开通市场的城市显示为灰色半透明</li>
+            <li class="success">✓ 点击城市后，日志显示市场开通信息</li>
+            <li class="success">✓ 城市外观立即从灰色变为彩色</li>
+            <li class="success">✓ 已开通市场的城市右上角显示💰标记</li>
+            <li class="success">✓ 鼠标悬停提示显示"已开通市场"</li>
+            <li class="success">✓ 鼠标悬停提示显示当前4种货物的兑率</li>
+            <li class="success">✓ 每次开通市场都会立即刷新地图</li>
+        </ul>
+    </div>
+    
+    <div class="test-section">
+        <h2>技术实现</h2>
+        <ul>
+            <li><span class="info">ensureCityTradeRouteOpen函数</span>：在开通市场后调用 <code>renderMap()</code></li>
+            <li><span class="info">renderMap函数</span>：重新绘制整个地图，包括更新后的城市外观</li>
+            <li><span class="info">drawCities函数</span>：根据 <code>city.tradeRouteStack</code> 判断市场状态，使用不同样式</li>
+            <li><span class="info">城市外观变化</span>：
+                <ul>
+                    <li>未开通市场：灰色半透明，虚线边框</li>
+                    <li>已开通市场：彩色完全不透明，实线边框，💰标记</li>
+                </ul>
+            </li>
+        </ul>
+    </div>
+    
+    <div class="test-section">
+        <h2>运行测试</h2>
+        <p>点击以下链接打开游戏页面进行测试：</p>
+        <p><a href="interactive-map-v3.html" target="_blank" style="font-size: 18px; font-weight: bold;">🚀 打开丝绸之路游戏进行测试</a></p>
+        
+        <h3>快速测试流程：</h3>
+        <div class="steps">
+            <p><strong>1. 初始状态检查：</strong></p>
+            <ul>
+                <li>所有城市显示为灰色</li>
+                <li>鼠标悬停显示"未开通市场"</li>
+            </ul>
+            
+            <p><strong>2. 开通市场测试：</strong></p>
+            <ul>
+                <li>点击骰子获得行动力</li>
+                <li>点击一个可到达的城市（绿色方框）</li>
+                <li>观察城市立即变为彩色</li>
+                <li>观察右上角出现💰标记</li>
+                <li>鼠标悬停显示"已开通市场"和行情</li>
+            </ul>
+            
+            <p><strong>3. 多个城市测试：</strong></p>
+            <ul>
+                <li>重复开通其他城市</li>
+                <li>验证每个城市都会立即刷新</li>
+                <li>验证已开通和未开通城市外观有明显区别</li>
+            </ul>
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>代码修改详情</h2>
+        <pre>
+function ensureCityTradeRouteOpen(city) {
+    if (!city || gameState.player.positionType !== 'city') return;
+    if (city.tradeRouteStack && city.tradeRouteStack.length > 0) return;
+
+    const routeCard = {
+        color: city.color,
+        goods: city.specialty || 'tea',
+        ratio: 2,
+    };
+    city.tradeRouteStack = [routeCard];
+    gameState.player.silver += 2;
+    addLog(`自动开启 ${city.name} 贸易路线，奖励 2 银锭`, 'trade');
+    addLog(`当前银两: ${gameState.player.silver} 两`, 'system');
+    
+    // 开通市场后立即刷新地图，更新城市外观
+    renderMap();
+}
+        </pre>
+        <p>关键修改：在函数末尾添加了 <code>renderMap();</code> 调用。</p>
+    </div>
+</body>
+</html>

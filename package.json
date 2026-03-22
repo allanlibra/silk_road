@@ -1,0 +1,31 @@
+{
+  "name": "silk-road-game",
+  "version": "1.0.0",
+  "description": "丝绸之路贸易游戏 - 多人策略游戏",
+  "main": "public/index.html",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "dev": "python3 -m http.server 8080",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "silk-road",
+    "game",
+    "trading",
+    "strategy",
+    "multiplayer"
+  ],
+  "author": "丝绸之路开发团队",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {},
+  "devDependencies": {},
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourusername/silk-road-game.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yourusername/silk-road-game/issues"
+  },
+  "homepage": "https://github.com/yourusername/silk-road-game#readme"
+}

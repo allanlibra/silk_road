@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自动模式切换测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            line-height: 1.6;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+        .success {
+            color: green;
+            font-weight: bold;
+        }
+        .error {
+            color: red;
+            font-weight: bold;
+        }
+        .info {
+            color: blue;
+        }
+        .steps {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .city-list {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin: 10px 0;
+        }
+        .city-card {
+            border: 1px solid #ddd;
+            padding: 10px;
+            border-radius: 5px;
+            background: #f9f9f9;
+        }
+        .sea-city {
+            border-color: #4a90e2;
+            background: #e6f2ff;
+        }
+        .land-city {
+            border-color: #8B4513;
+            background: #f5e6d3;
+        }
+    </style>
+</head>
+<body>
+    <h1>自动模式切换功能测试</h1>
+    
+    <div class="test-section">
+        <h2>测试目标</h2>
+        <p>验证当玩家所在城市只连接海路时，自动切换模式到"帆船"。</p>
+        <p>修改内容：</p>
+        <ol>
+            <li>添加了 <code>isCityOnlySeaConnected</code> 函数检查城市是否只连接海路</li>
+            <li>添加了 <code>autoSwitchModeIfNeeded</code> 函数自动切换模式</li>
+            <li>在 <code>selectCity</code> 函数中调用自动切换模式检查</li>
+        </ol>
+    </div>
+    
+    <div class="test-section">
+        <h2>地图分析</h2>
+        <p>根据固定地图配置，以下城市可能只连接海路：</p>
+        <div class="city-list">
+            <div class="city-card sea-city">
+                <strong>马六甲 (malacca)</strong><br>
+                <span>类型：港口</span><br>
+                <span>连接：卡利卡特 → 马六甲 (海路)</span><br>
+                <span>马六甲 → 广州 (海路)</span>
+            </div>
+            <div class="city-card sea-city">
+                <strong>卡利卡特 (calicut)</strong><br>
+                <span>类型：港口</span><br>
+                <span>连接：马斯喀特 → 卡利卡特 (海路)</span><br>
+                <span>卡利卡特 → 马六甲 (海路)</span><br>
+                <span>卡利卡特 → 广州 (海路)</span>
+            </div>
+            <div class="city-card sea-city">
+                <strong>马斯喀特 (muscat)</strong><br>
+                <span>类型：港口</span><br>
+                <span>连接：亚历山大 → 马斯喀特 (海路)</span><br>
+                <span>马斯喀特 → 卡利卡特 (海路)</span><br>
+                <span>巴格达 → 马斯喀特 (海路)</span>
+            </div>
+            <div class="city-card land-city">
+                <strong>长安 (chang_an)</strong><br>
+                <span>类型：内陆</span><br>
+                <span>连接：敦煌 → 长安 (陆地)</span><br>
+                <span>长安 → 广州 (陆地)</span><br>
+                <span>长安 → 泉州 (陆地)</span>
+            </div>
+        </div>
+        <p><em>注意：实际连接可能因随机生成略有不同，但海港城市通常有海路连接。</em></p>
+    </div>
+    
+    <div class="test-section">
+        <h2>测试步骤</h2>
+        <div class="steps">
+            <ol>
+                <li>打开 <a href="interactive-map-v3.html" target="_blank">interactive-map-v3.html</a></li>
+                <li>观察玩家初始状态：应该是骆驼模式 🐫</li>
+                <li>如果玩家起始位置在只连接海路的城市（如马六甲、卡利卡特、马斯喀特）：</li>
+                <ul>
+                    <li>点击骰子开始游戏，获得行动力</li>
+                    <li>观察日志：应该立即显示"⚠️ [城市名] 只连接海路，已自动切换到帆船形态"</li>
+                    <li>观察玩家面板：模式应该从 🐫 骆驼 变为 🚢 帆船</li>
+                    <li>观察地图：可移动的路线应该从陆地路线变为海路路线</li>
+                </ul>
+                <li>如果玩家起始位置不在只连接海路的城市：</li>
+                <ul>
+                    <li>点击骰子开始游戏，获得行动力</li>
+                    <li>尝试移动到以下只连接海路的城市（如果可到达）：
+                        <ul>
+                            <li>马六甲 (malacca)</li>
+                            <li>卡利卡特 (calicut)</li>
+                            <li>马斯喀特 (muscat)</li>
+                        </ul>
+                    </li>
+                    <li>观察日志：应该显示"⚠️ [城市名] 只连接海路，已自动切换到帆船形态"</li>
+                    <li>观察玩家面板：模式应该从 🐫 骆驼 变为 🚢 帆船</li>
+                    <li>观察地图：可移动的路线应该从陆地路线变为海路路线</li>
+                </ul>
+                <li>尝试移动到陆地城市（如长安、敦煌等），验证模式不会自动切换回骆驼</li>
+                <li>手动点击"切换形态"按钮，验证可以在港口城市手动切换模式</li>
+            </ol>
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>预期结果</h2>
+        <ul>
+            <li class="success">✓ 初始状态：骆驼模式 🐫</li>
+            <li class="success">✓ 移动到只连接海路的城市时，自动切换到帆船模式 🚢</li>
+            <li class="success">✓ 日志显示自动切换提示</li>
+            <li class="success">✓ 玩家面板模式图标更新</li>
+            <li class="success">✓ 地图上可移动的路线更新（只显示海路）</li>
+            <li class="success">✓ 移动到陆地城市时，模式保持帆船（不自动切换回）</li>
+            <li class="success">✓ 在港口城市可以手动切换模式</li>
+            <li class="success">✓ 在内陆城市不能切换模式（按钮禁用）</li>
+        </ul>
+    </div>
+    
+    <div class="test-section">
+        <h2>技术实现</h2>
+        <ul>
+            <li><span class="info">isCityOnlySeaConnected函数</span>：检查城市是否所有连接都是海路</li>
+            <li><span class="info">autoSwitchModeIfNeeded函数</span>：如果城市只连接海路且当前是骆驼模式，自动切换到帆船</li>
+            <li><span class="info">selectCity函数</span>：在移动到城市后调用自动切换检查</li>
+            <li><span class="info">isRouteAllowed函数</span>：根据当前模式限制可移动路线类型</li>
+            <li><span class="info">canSwitchMode函数</span>：只在港口城市允许手动切换</li>
+        </ul>
+        
+        <h3>核心代码：</h3>
+        <pre>
+// 检查城市是否只连接海路
+function isCityOnlySeaConnected(cityId) {
+    const city = getCityById(cityId);
+    if (!city) return false;
+    
+    // 获取城市的所有连接
+    const connections = gameState.map.connections.filter(conn => 
+        conn.from === cityId || conn.to === cityId
+    );
+    
+    if (connections.length === 0) return false; // 没有连接
+    
+    // 检查是否所有连接都是海路
+    const allSeaRoutes = connections.every(conn => {
+        const fromCity = getCityById(conn.from);
+        const toCity = getCityById(conn.to);
+        return fromCity && toCity && fromCity.type === 'port' && toCity.type === 'port';
+    });
+    
+    return allSeaRoutes;
+}
+
+// 自动切换模式：如果城市只连接海路，自动切换到帆船模式
+function autoSwitchModeIfNeeded() {
+    if (gameState.player.positionType !== 'city') return;
+    
+    const cityId = gameState.player.position;
+    const isOnlySeaConnected = isCityOnlySeaConnected(cityId);
+    
+    if (isOnlySeaConnected && gameState.player.mode === 'camel') {
+        // 城市只连接海路，但当前是骆驼模式，自动切换到帆船模式
+        gameState.player.mode = 'ship';
+        addLog(`⚠️ ${getCityById(cityId).name} 只连接海路，已自动切换到帆船形态`, 'system');
+        updateUI();
+        renderMap();
+    }
+}
+        </pre>
+    </div>
+    
+    <div class="test-section">
+        <h2>运行测试</h2>
+        <p>点击以下链接打开游戏页面进行测试：</p>
+        <p><a href="interactive-map-v3.html" target="_blank" style="font-size: 18px; font-weight: bold;">🚀 打开丝绸之路游戏进行测试</a></p>
+        
+        <h3>快速测试流程：</h3>
+        <div class="steps">
+            <p><strong>1. 初始状态检查：</strong></p>
+            <ul>
+                <li>玩家模式：骆驼 🐫</li>
+                <li>可移动路线：陆地路线（棕色）</li>
+            </ul>
+            
+            <p><strong>2. 自动切换测试：</strong></p>
+            <ul>
+                <li>移动到只连接海路的城市（如马六甲）</li>
+                <li>观察自动切换到帆船 🚢</li>
+                <li>观察日志提示</li>
+                <li>观察可移动路线变为海路（蓝色）</li>
+            </ul>
+            
+            <p><strong>3. 手动切换测试：</strong></p>
+            <ul>
+                <li>在港口城市：可以手动切换模式</li>
+                <li>在内陆城市：切换按钮禁用</li>
+            </ul>
+            
+            <p><strong>4. 模式保持测试：</strong></p>
+            <ul>
+                <li>从海港城市移动到陆地城市</li>
+                <li>验证模式保持帆船（不自动切换回骆驼）</li>
+            </ul>
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>注意事项</h2>
+        <ul>
+            <li>自动切换只发生在从骆驼模式移动到只连接海路的城市时</li>
+            <li>如果已经是帆船模式，移动到只连接海路的城市不会重复切换</li>
+            <li>自动切换是单向的（骆驼→帆船），不会自动切换回骆驼</li>
+            <li>玩家可以在港口城市手动切换模式</li>
+            <li>模式切换会影响可移动的路线类型：骆驼只能走陆地，帆船只能走海路</li>
+        </ul>
+    </div>
+</body>
+</html>

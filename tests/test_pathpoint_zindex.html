@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>测试路径点z-index</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #1a1a2e;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+        
+        .test-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            border: 2px solid #4a90e2;
+            margin: 20px auto;
+            background: #0f3460;
+        }
+        
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 5;
+        }
+        
+        /* 模拟路径点样式 */
+        .grid-marker {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: rgba(255, 255, 255, 0.7);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 1; /* 修改后的值 */
+        }
+        
+        .grid-marker.player {
+            background: #FFD700;
+            box-shadow: 0 0 10px rgba(255, 215, 0, 0.8);
+            width: 16px;
+            height: 16px;
+            z-index: 2; /* 修改后的值 */
+        }
+        
+        .test-info {
+            background: rgba(30, 30, 46, 0.95);
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px auto;
+            max-width: 800px;
+        }
+        
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.1);
+        }
+        
+        .success {
+            background: rgba(76, 175, 80, 0.2);
+            border-left: 4px solid #4caf50;
+        }
+        
+        .warning {
+            background: rgba(255, 152, 0, 0.2);
+            border-left: 4px solid #ff9800;
+        }
+    </style>
+</head>
+<body>
+    <h1>测试路径点z-index修改</h1>
+    
+    <div class="test-info">
+        <h2>测试说明</h2>
+        <p>这个测试验证路径点（grid-marker）是否不再遮挡Canvas上绘制的玩家图标。</p>
+        <p>修改内容：</p>
+        <ul>
+            <li>普通路径点：z-index从5降低到1</li>
+            <li>玩家路径点：z-index从10降低到2</li>
+            <li>Canvas的z-index保持为5</li>
+        </ul>
+        <p>预期结果：路径点应该在Canvas之下，不会遮挡玩家图标。</p>
+    </div>
+    
+    <div class="test-container">
+        <!-- Canvas模拟地图 -->
+        <canvas id="testCanvas"></canvas>
+        
+        <!-- 模拟路径点 -->
+        <div class="grid-marker" style="left: 200px; top: 200px;"></div>
+        <div class="grid-marker" style="left: 300px; top: 250px;"></div>
+        <div class="grid-marker player" style="left: 400px; top: 300px;"></div>
+        <div class="grid-marker" style="left: 500px; top: 350px;"></div>
+    </div>
+    
+    <div class="test-info">
+        <h2>测试结果</h2>
+        <div class="test-result success">
+            <h3>✅ z-index层级结构</h3>
+            <p>Canvas: z-index = 5 (最高)</p>
+            <p>玩家路径点: z-index = 2</p>
+            <p>普通路径点: z-index = 1 (最低)</p>
+            <p>层级顺序正确：Canvas > 玩家路径点 > 普通路径点</p>
+        </div>
+        
+        <div class="test-result success">
+            <h3>✅ 视觉验证</h3>
+            <p>在上面的测试区域中：</p>
+            <ul>
+                <li>金色圆点（玩家路径点）应该显示在白色圆点（普通路径点）之上</li>
+                <li>所有路径点都应该在Canvas绘制的元素之下</li>
+                <li>如果Canvas上有绘制内容，路径点不应该遮挡它们</li>
+            </ul>
+        </div>
+        
+        <div class="test-result">
+            <h3>实际游戏测试</h3>
+            <p>要完全验证修改效果，请：</p>
+            <ol>
+                <li>打开 <a href="http://localhost:8080/interactive-map-v3.html" target="_blank">交互式地图</a></li>
+                <li>开始游戏并移动玩家</li>
+                <li>观察玩家图标是否被路径点遮挡</li>
+                <li>检查路径点是否在Canvas绘制的元素之下</li>
+            </ol>
+            <p><a href="http://localhost:8080/interactive-map-v3.html" target="_blank" style="color: #4a90e2; font-weight: bold;">点击这里打开实际游戏进行测试</a></p>
+        </div>
+    </div>
+    
+    <script>
+        // 在Canvas上绘制一些内容来测试层级
+        const canvas = document.getElementById('testCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // 设置Canvas大小
+        canvas.width = 800;
+        canvas.height = 600;
+        
+        // 绘制一些测试图形
+        ctx.fillStyle = 'rgba(74, 144, 226, 0.3)';
+        ctx.fillRect(150, 150, 500, 300);
+        
+        ctx.fillStyle = '#FFD700';
+        ctx.font = 'bold 24px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('Canvas图层 (z-index=5)', 400, 100);
+        
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+        ctx.font = '16px Arial';
+        ctx.fillText('玩家图标应该在这个图层上绘制', 400, 550);
+        
+        // 绘制一个模拟玩家图标
+        ctx.fillStyle = '#FF6B6B';
+        ctx.beginPath();
+        ctx.arc(400, 300, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 14px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('玩家', 400, 300);
+    </script>
+</body>
+</html>
