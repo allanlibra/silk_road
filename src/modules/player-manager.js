@@ -1,45 +1,65 @@
 // PlayerManager 模块 - 玩家管理
 // 负责玩家生命周期、回合管理、状态更新等
 
-import { createPlayer, PLAYER_COLORS, PLAYER_NAMES } from './game-state.js';
-
-// 玩家管理器配置
-export const PLAYER_CONFIG = {
-    MAX_PLAYERS: 4,
-    INITIAL_SILVER: 50,
-    MAX_CARGO_SLOTS: 8,
-    STARTING_CARGO_SLOTS: 4,
-};
-
-// 玩家管理器状态
-let playerManager = {
-    players: [],
-    currentPlayerIndex: 0,
-    totalTurns: 1,
-};
+import { 
+    createPlayer, 
+    PLAYER_COLORS, 
+    PLAYER_NAMES,
+    PLAYER_CONFIG,
+    generateInitialTradeCards,
+    generateRandomColor
+} from './game-state.js';
 
 // 初始化玩家管理器
-export function initPlayerManager() {
-    playerManager = {
-        players: [],
-        currentPlayerIndex: 0,
-        totalTurns: 1,
-    };
+export function initPlayerManager(gameState) {
+    if (!gameState) {
+        console.warn('initPlayerManager: gameState 参数为空');
+        return;
+    }
+    
+    // 确保玩家数组存在
+    if (!gameState.players) {
+        gameState.players = [];
+    }
+    
+    // 确保当前玩家索引存在
+    if (gameState.currentPlayerIndex === undefined) {
+        gameState.currentPlayerIndex = 0;
+    }
+    
+    // 确保总回合数存在
+    if (gameState.totalTurns === undefined) {
+        gameState.totalTurns = 1;
+    }
+    
     console.log('玩家管理器初始化完成');
 }
 
 // 获取玩家管理器状态
-export function getPlayerManagerState() {
-    return { ...playerManager };
+export function getPlayerManagerState(gameState) {
+    if (!gameState) {
+        return { players: [], currentPlayerIndex: 0, totalTurns: 1 };
+    }
+    
+    return {
+        players: gameState.players || [],
+        currentPlayerIndex: gameState.currentPlayerIndex || 0,
+        totalTurns: gameState.totalTurns || 1,
+    };
 }
 
 // 开始多人游戏
-export function startGameWithPlayers(playerCount) {
+export function startGameWithPlayers(gameState, playerCount) {
+    if (!gameState) {
+        console.error('startGameWithPlayers: gameState 参数为空');
+        return [];
+    }
+    
     // 验证玩家数量
     const numPlayers = Math.max(1, Math.min(PLAYER_CONFIG.MAX_PLAYERS, playerCount));
     
     // 初始化玩家数组
-    playerManager.players = [];
+    gameState.players = [];
     for (let i = 0; i < numPlayers; i++) {
         const player = createPlayer(
             i,
@@ -47,74 +67,89 @@ export function startGameWithPlayers(playerCount) {
             PLAYER_COLORS[i] || generateRandomColor()
         );
         
-        // 设置初始白银
+        // 注意：createPlayer 已经设置了 silver: 50，这里不需要重复设置
+        // 但需要确保使用配置中的 INITIAL_SILVER
         player.silver = PLAYER_CONFIG.INITIAL_SILVER;
         
         // 生成初始交易卡
         player.tradeCards = generateInitialTradeCards();
         
-        playerManager.players.push(player);
+        gameState.players.push(player);
     }
     
     // 重置游戏状态
-    playerManager.currentPlayerIndex = 0;
-    playerManager.totalTurns = 1;
+    gameState.currentPlayerIndex = 0;
+    gameState.totalTurns = 1;
+    
+    // 开始第一个玩家的回合
+    const firstPlayer = getCurrentPlayer(gameState);
+    if (firstPlayer) {
+        startPlayerTurn(firstPlayer);
+    }
     
     console.log(`${numPlayers}人游戏开始`);
-    return playerManager.players;
+    return gameState.players;
 }
 
 // 获取当前玩家
-export function getCurrentPlayer() {
-    if (playerManager.players.length === 0) return null;
-    return playerManager.players[playerManager.currentPlayerIndex];
+export function getCurrentPlayer(gameState) {
+    if (!gameState || !gameState.players || gameState.players.length === 0) return null;
+    const index = gameState.currentPlayerIndex || 0;
+    if (index < 0 || index >= gameState.players.length) return null;
+    return gameState.players[index];
 }
 
 // 获取所有玩家
-export function getAllPlayers() {
-    return [...playerManager.players];
+export function getAllPlayers(gameState) {
+    if (!gameState || !gameState.players) return [];
+    return [...gameState.players];
 }
 
 // 根据ID获取玩家
-export function getPlayerById(playerId) {
-    return playerManager.players.find(player => player.id === playerId);
+export function getPlayerById(gameState, playerId) {
+    if (!gameState || !gameState.players) return null;
+    return gameState.players.find(player => player.id === playerId);
 }
 
 // 根据索引获取玩家
-export function getPlayerByIndex(index) {
-    return playerManager.players[index];
+export function getPlayerByIndex(gameState, index) {
+    if (!gameState || !gameState.players) return null;
+    if (index < 0 || index >= gameState.players.length) return null;
+    return gameState.players[index];
 }
 
 // 获取当前玩家索引
-export function getCurrentPlayerIndex() {
-    return playerManager.currentPlayerIndex;
+export function getCurrentPlayerIndex(gameState) {
+    if (!gameState) return 0;
+    return gameState.currentPlayerIndex || 0;
 }
 
 // 获取玩家数量
-export function getPlayerCount() {
-    return playerManager.players.length;
+export function getPlayerCount(gameState) {
+    if (!gameState || !gameState.players) return 0;
+    return gameState.players.length;
 }
 
 // 切换到下一个玩家
-export function switchToNextPlayer() {
-    if (playerManager.players.length === 0) return null;
+export function switchToNextPlayer(gameState) {
+    if (!gameState || !gameState.players || gameState.players.length === 0) return null;
     
     // 结束当前玩家回合
-    const currentPlayer = getCurrentPlayer();
+    const currentPlayer = getCurrentPlayer(gameState);
     if (currentPlayer) {
         endPlayerTurn(currentPlayer);
     }
     
     // 切换到下一个玩家
-    playerManager.currentPlayerIndex = (playerManager.currentPlayerIndex + 1) % playerManager.players.length;
+    gameState.currentPlayerIndex = (gameState.currentPlayerIndex + 1) % gameState.players.length;
     
     // 如果回到第一个玩家，增加总回合数
-    if (playerManager.currentPlayerIndex === 0) {
-        playerManager.totalTurns++;
+    if (gameState.currentPlayerIndex === 0) {
+        gameState.totalTurns = (gameState.totalTurns || 1) + 1;
     }
     
     // 开始新玩家回合
-    const newPlayer = getCurrentPlayer();
+    const newPlayer = getCurrentPlayer(gameState);
     if (newPlayer) {
         startPlayerTurn(newPlayer);
     }
@@ -159,10 +194,12 @@ export function endPlayerTurn(player) {
 }
 
 // 为玩家设置起始位置
-export function setPlayerStartingPositions(availableCities) {
+export function setPlayerStartingPositions(gameState, availableCities) {
+    if (!gameState || !gameState.players) return;
+    
     const cities = [...availableCities];
     
-    playerManager.players.forEach(player => {
+    gameState.players.forEach(player => {
         if (cities.length > 0) {
             const randomIndex = Math.floor(Math.random() * cities.length);
             const startCity = cities.splice(randomIndex, 1)[0];
@@ -175,7 +212,7 @@ export function setPlayerStartingPositions(availableCities) {
 // 更新玩家信息显示
 export function updatePlayerInfoDisplay(gameState) {
     const currentPlayerDisplay = document.getElementById('currentPlayerDisplay');
-    const currentPlayer = getCurrentPlayer();
+    const currentPlayer = getCurrentPlayer(gameState);
     
     if (currentPlayerDisplay && currentPlayer) {
         currentPlayerDisplay.textContent = currentPlayer.name;
@@ -184,10 +221,12 @@ export function updatePlayerInfoDisplay(gameState) {
 }
 
 // 更新玩家回合信息
-export function updateTurnInfoDisplay() {
+export function updateTurnInfoDisplay(gameState) {
     const turnInfoElement = document.getElementById('turnInfo');
-    if (turnInfoElement) {
-        turnInfoElement.textContent = `第 ${playerManager.totalTurns} 回合，玩家 ${getCurrentPlayer()?.name || '-'} 行动`;
+    if (turnInfoElement && gameState) {
+        const totalTurns = gameState.totalTurns || 1;
+        const currentPlayer = getCurrentPlayer(gameState);
+        turnInfoElement.textContent = `第 ${totalTurns} 回合，玩家 ${currentPlayer?.name || '-'} 行动`;
     }
 }
 
@@ -364,40 +403,7 @@ export function getPlayerModeName(player) {
     return player.mode === 'camel' ? '骆驼形态' : '帆船形态';
 }
 
-// 生成随机颜色
-function generateRandomColor() {
-    const hue = Math.floor(Math.random() * 360);
-    const saturation = 70 + Math.floor(Math.random() * 30); // 70-100%
-    const lightness = 50 + Math.floor(Math.random() * 20); // 50-70%
-    
-    return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
-}
-
-// 生成初始交易卡
-function generateInitialTradeCards() {
-    const colors = ['#4a90e2', '#8B4513'];
-    const cards = [];
-    for (let i = 0; i < 4; i++) {
-        cards.push(createTradeCard(colors[i % colors.length]));
-    }
-    return cards;
-}
-
-// 创建贸易卡
-function createTradeCard(color) {
-    // 从所有货物中随机选择
-    const cargoTypes = [
-        { id: 'silk', name: '丝绸' },
-        { id: 'tea', name: '茶叶' },
-        { id: 'porcelain', name: '瓷器' },
-        { id: 'spice', name: '香料' },
-        { id: 'jade', name: '玉石' },
-    ];
-    
-    const goods = cargoTypes[Math.floor(Math.random() * cargoTypes.length)].id;
-    const ratio = 1 + Math.floor(Math.random() * 3); // 1-3
-    return { color, goods, ratio };
-}
+// 注意：generateRandomColor, generateInitialTradeCards, createTradeCard 函数已从game-state.js导入
 
 // 获取玩家基本信息（用于显示）
 export function getPlayerInfo(player) {
@@ -422,8 +428,10 @@ export function getPlayerInfo(player) {
 }
 
 // 获取玩家排名（按白银数量）
-export function getPlayerRankings() {
-    const players = [...playerManager.players];
+export function getPlayerRankings(gameState) {
+    if (!gameState || !gameState.players) return [];
+    
+    const players = [...gameState.players];
     
     // 按白银数量排序
     players.sort((a, b) => b.silver - a.silver);
@@ -440,33 +448,37 @@ export function getPlayerRankings() {
 }
 
 // 保存玩家状态
-export function savePlayerState() {
+export function savePlayerState(gameState) {
+    if (!gameState) return null;
+    
     const playerState = {
-        players: playerManager.players.map(player => ({
+        players: (gameState.players || []).map(player => ({
             ...player,
             // 注意：这里可能需要深拷贝复杂对象
         })),
-        currentPlayerIndex: playerManager.currentPlayerIndex,
-        totalTurns: playerManager.totalTurns,
+        currentPlayerIndex: gameState.currentPlayerIndex || 0,
+        totalTurns: gameState.totalTurns || 1,
     };
     
     return playerState;
 }
 
 // 加载玩家状态
-export function loadPlayerState(savedState) {
-    if (!savedState) return false;
+export function loadPlayerState(gameState, savedState) {
+    if (!gameState || !savedState) return false;
     
-    playerManager.players = savedState.players || [];
-    playerManager.currentPlayerIndex = savedState.currentPlayerIndex || 0;
-    playerManager.totalTurns = savedState.totalTurns || 1;
+    gameState.players = savedState.players || [];
+    gameState.currentPlayerIndex = savedState.currentPlayerIndex || 0;
+    gameState.totalTurns = savedState.totalTurns || 1;
     
     return true;
 }
 
 // 重置所有玩家状态
-export function resetAllPlayers() {
-    playerManager.players.forEach(player => {
+export function resetAllPlayers(gameState) {
+    if (!gameState || !gameState.players) return;
+    
+    gameState.players.forEach(player => {
         // 重置玩家状态，但保留基本属性
         player.position = null;
         player.positionType = null;
@@ -482,6 +494,6 @@ export function resetAllPlayers() {
         player.tradeSelection = { sourceId: null, targetId: null, sourceSide: null, targetSide: null };
     });
     
-    playerManager.currentPlayerIndex = 0;
-    playerManager.totalTurns = 1;
+    gameState.currentPlayerIndex = 0;
+    gameState.totalTurns = 1;
 }

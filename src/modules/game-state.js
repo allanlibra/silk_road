@@ -291,3 +291,46 @@ export function getCargoInfo(cargoId) {
     }
     return cargoTypes.find(c => c.id === cargoId);
 }
+
+// 创建贸易卡（共享函数）
+export function createTradeCard(color) {
+    // 从所有货物中随机选择
+    const cargoList = [
+        { id: 'silk', name: '丝绸' },
+        { id: 'tea', name: '茶叶' },
+        { id: 'porcelain', name: '瓷器' },
+        { id: 'spice', name: '香料' },
+        { id: 'jade', name: '玉石' },
+    ];
+    
+    const goods = cargoList[Math.floor(Math.random() * cargoList.length)].id;
+    const ratio = 1 + Math.floor(Math.random() * 3); // 1-3
+    return { color, goods, ratio };
+}
+
+// 生成初始贸易卡（共享函数）
+export function generateInitialTradeCards() {
+    const colors = ['#4a90e2', '#8B4513'];
+    const cards = [];
+    for (let i = 0; i < 4; i++) {
+        cards.push(createTradeCard(colors[i % colors.length]));
+    }
+    return cards;
+}
+
+// 生成随机颜色（共享函数）
+export function generateRandomColor() {
+    const hue = Math.floor(Math.random() * 360);
+    const saturation = 70 + Math.floor(Math.random() * 30); // 70-100%
+    const lightness = 50 + Math.floor(Math.random() * 20); // 50-70%
+    
+    return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
+}
+
+// 玩家管理器配置（共享常量）
+export const PLAYER_CONFIG = {
+    MAX_PLAYERS: 4,
+    INITIAL_SILVER: 50,
+    MAX_CARGO_SLOTS: 8,
+    STARTING_CARGO_SLOTS: 4,
+};

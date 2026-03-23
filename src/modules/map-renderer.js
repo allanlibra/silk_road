@@ -296,23 +296,7 @@ export function generateCityPriceCoefficients(city, gameState) {
     console.log(`稀缺：${scarceGoods.map(id => cargoTypes.find(c => c.id === id)?.name || id).join(', ')}`);
 }
 
-// 创建贸易卡
-function createTradeCard(color) {
-    // 从所有19种货物中随机选择
-    const goods = cargoTypes[Math.floor(Math.random() * cargoTypes.length)].id;
-    const ratio = 1 + Math.floor(Math.random() * 3); // 1-3
-    return { color, goods, ratio };
-}
-
-// 生成初始贸易卡
-export function generateInitialTradeCards() {
-    const colors = ['#4a90e2', '#8B4513'];
-    const cards = [];
-    for (let i = 0; i < 4; i++) {
-        cards.push(createTradeCard(colors[i % colors.length]));
-    }
-    return cards;
-}
+// 注意：createTradeCard和generateInitialTradeCards函数已从game-state.js导入
 
 // 获取顶部贸易卡
 export function getTopTradeCard(city) {
@@ -438,6 +422,9 @@ export function renderMap(gameState) {
         drawPlayer(ctx, gameState);
         
         ctx.restore();
+        
+        // 关键修复：地图渲染后必须更新格子标记的可到达状态
+        renderGridMarkers(gameState);
         
         lastRenderTime = performance.now();
         renderAnimationFrameId = null;
@@ -784,6 +771,11 @@ export function renderGridMarkers(gameState) {
         marker.id = `marker-${grid.id}`;
         marker.dataset.gridId = grid.id;
         
+        // 检查格子是否可到达，添加reachable类
+        if (isGridReachable(grid.id, gameState)) {
+            marker.classList.add('reachable');
+        }
+        
         const screenPos = worldToScreen(grid.x, grid.y, gameState);
         marker.style.left = `${screenPos.x}px`;
         marker.style.top = `${screenPos.y}px`;
@@ -835,7 +827,10 @@ function resetTradeSelection(gameState) {
 
 // 获取当前玩家
 function getCurrentPlayer(gameState) {
-    return gameState.players[gameState.currentPlayerIndex];
+    if (!gameState || !gameState.players || gameState.players.length === 0) return null;
+    const index = gameState.currentPlayerIndex || 0;
+    if (index < 0 || index >= gameState.players.length) return null;
+    return gameState.players[index];
 }
 
 // 获取城市

@@ -4,6 +4,9 @@
 import { cargoTypes, silverConfig, getCargoInfo } from './game-state.js';
 import { getCityById, refreshCityMarket, getMarketRates as getMarketRatesFromMap } from './map-renderer.js';
 
+// 导入玩家管理函数
+import { getCurrentPlayer as getCurrentPlayerFromManager } from './player-manager.js';
+
 // 交易系统配置
 export const TRADE_CONFIG = {
     MAX_CARGO_SLOTS: 4,          // 玩家最大货物槽位（4种不同货物）
@@ -70,8 +73,8 @@ export function executeTrade(gameState, sourceCargoId, targetCargoId, amount = 1
     }
     
     // 检查货物是否有效
-    const sourceCargo = cargoTypes.find(c => c.id === sourceCargoId) || (sourceCargoId === 'silver' ? silverConfig : null);
-    const targetCargo = cargoTypes.find(c => c.id === targetCargoId) || (targetCargoId === 'silver' ? silverConfig : null);
+    const sourceCargo = sourceCargoId === 'silver' ? silverConfig : cargoTypes.find(c => c.id === sourceCargoId);
+    const targetCargo = targetCargoId === 'silver' ? silverConfig : cargoTypes.find(c => c.id === targetCargoId);
     
     if (!sourceCargo || !targetCargo) {
         return { success: false, message: '无效的货物类型' };
@@ -90,6 +93,12 @@ export function executeTrade(gameState, sourceCargoId, targetCargoId, amount = 1
     
     // 获取兑率（从高价值货物到低价值货物）
     const rate = calculateExchangeRate(sourceCargoId, targetCargoId, currentCity.id, gameState);
+    
+    // 验证rate有效性
+    if (typeof rate !== 'number' || rate <= 0 || !isFinite(rate)) {
+        console.error('无效的兑率:', rate, 'sourceCargoId:', sourceCargoId, 'targetCargoId:', targetCargoId);
+        return { success: false, message: '市场行情异常，无法计算兑率' };
+    }
     
     // 计算实际交易数量（考虑税率）
     const actualAmount = Math.max(1, Math.floor(amount));
@@ -393,9 +402,7 @@ export function initTradeSystem(gameState) {
     console.log('交易系统初始化完成');
 }
 
-// 工具函数：获取当前玩家
+// 工具函数：获取当前玩家（使用从player-manager导入的函数）
 function getCurrentPlayer(gameState) {
-    return gameState.players[gameState.currentPlayerIndex];
+    return getCurrentPlayerFromManager(gameState);
 }
-
-// 注意：getCityById 函数已从 map-renderer.js 导入，这里不需要重复定义

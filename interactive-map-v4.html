@@ -827,7 +827,7 @@
             gameState = createGameState();
             
             // 初始化玩家管理器
-            initPlayerManager();
+            initPlayerManager(gameState);
             
             // 初始化交易系统
             initTradeSystem(gameState);
@@ -903,7 +903,7 @@
             }
             
             // 使用玩家管理器创建玩家
-            const players = startPlayers(playerCount);
+            const players = startPlayers(gameState, playerCount);
             
             // 将玩家数组同步到游戏状态中（用于地图渲染）
             gameState.players = players;
@@ -927,7 +927,7 @@
             
             // 添加游戏开始日志
             addLog(`🎮 ${playerCount}人游戏开始！`, 'system');
-            addLog(`当前玩家：${getCurrentPlayer()?.name || '-'}`, 'system');
+            addLog(`当前玩家：${getCurrentPlayer(gameState)?.name || '-'}`, 'system');
             addLog('货物交易系统已启用', 'system');
         };
         
@@ -967,7 +967,7 @@
         
         // 投骰子
         window.rollDice = function() {
-            const currentPlayer = getCurrentPlayer();
+            const currentPlayer = getCurrentPlayer(gameState);
             if (!currentPlayer) {
                 addLog('当前没有活动玩家', 'error');
                 return;
@@ -1012,7 +1012,7 @@
                 currentPlayer.hasRolledDiceThisTurn = true;
                 
                 // 同步当前玩家索引到游戏状态（确保地图渲染使用正确的玩家）
-                gameState.currentPlayerIndex = getCurrentPlayerIndex();
+                gameState.currentPlayerIndex = getCurrentPlayerIndex(gameState);
                 
                 updateUI();
                 renderMap(gameState);
@@ -1079,7 +1079,7 @@
         
         // 结束回合
         window.endTurn = function() {
-            const currentPlayer = getCurrentPlayer();
+            const currentPlayer = getCurrentPlayer(gameState);
             if (!currentPlayer) return;
             
             // 检查未完成的行动
@@ -1128,10 +1128,10 @@
             }
             
             // 切换到下一个玩家
-            const newPlayer = switchToNextPlayer();
+            const newPlayer = switchToNextPlayer(gameState);
             
             // 同步当前玩家索引到游戏状态
-            gameState.currentPlayerIndex = getCurrentPlayerIndex();
+            gameState.currentPlayerIndex = getCurrentPlayerIndex(gameState);
             
             // 更新玩家信息显示
             updatePlayerInfoDisplay(gameState);
@@ -1157,7 +1157,7 @@
         
         // 切换形态
         window.toggleMode = function() {
-            const currentPlayer = getCurrentPlayer();
+            const currentPlayer = getCurrentPlayer(gameState);
             if (!currentPlayer) return;
             
             const currentCity = getCityById(currentPlayer.position, gameState);
@@ -1180,7 +1180,7 @@
         
         // 自动切换模式检查
         function autoSwitchModeIfNeeded() {
-            const currentPlayer = getCurrentPlayer();
+            const currentPlayer = getCurrentPlayer(gameState);
             if (!currentPlayer || currentPlayer.positionType !== 'city') return;
             
             const cityId = currentPlayer.position;
@@ -1198,7 +1198,7 @@
         
         // 更新UI
         function updateUI() {
-            const currentPlayer = getCurrentPlayer();
+            const currentPlayer = getCurrentPlayer(gameState);
             if (!currentPlayer) return;
             
             // 更新模式信息
@@ -1240,7 +1240,7 @@
             const dateDisplay = document.getElementById('currentDateDisplay');
             if (dateDisplay) {
                 // 从玩家管理器获取总回合数
-                const playerManagerState = getPlayerManagerState();
+                const playerManagerState = getPlayerManagerState(gameState);
                 const totalTurns = playerManagerState ? playerManagerState.totalTurns : 1;
 
                 // 修复：所有玩家行动一轮之后加一个月（每轮增加一个月）
@@ -1253,7 +1253,7 @@
         
         // 更新市场显示
         function updateMarketDisplay() {
-            const currentPlayer = getCurrentPlayer();
+            const currentPlayer = getCurrentPlayer(gameState);
             if (!currentPlayer) return;
             
             const city = getCityById(currentPlayer.position, gameState);
@@ -1314,7 +1314,7 @@
         // 更新货舱显示
         function updateCargoHoldDisplay() {
             const cargoHoldList = document.getElementById('cargoHoldList');
-            const currentPlayer = getCurrentPlayer();
+            const currentPlayer = getCurrentPlayer(gameState);
             
             if (!cargoHoldList || !currentPlayer) return;
             
@@ -1365,7 +1365,7 @@
         
         // 显示交易菜单
         function showTradeMenu(targetId) {
-            const currentPlayer = getCurrentPlayer();
+            const currentPlayer = getCurrentPlayer(gameState);
             if (!currentPlayer) return;
             
             // 检查本回合是否已交易
@@ -1434,7 +1434,7 @@
             }
             
             currentTrade.step = sourceRate;
-            const currentPlayer = getCurrentPlayer();
+            const currentPlayer = getCurrentPlayer(gameState);
             const cargoStats = {};
             currentPlayer.cargo.forEach(item => {
                 cargoStats[item.id] = (cargoStats[item.id] || 0) + 1;
@@ -1468,7 +1468,7 @@
         
         // 增加交易数量
         function increaseTradeQuantity() {
-            const currentPlayer = getCurrentPlayer();
+            const currentPlayer = getCurrentPlayer(gameState);
             const cargoStats = {};
             currentPlayer.cargo.forEach(item => {
                 cargoStats[item.id] = (cargoStats[item.id] || 0) + 1;
@@ -1486,7 +1486,7 @@
         // 更新交易预览
         function updateTradePreview() {
             const tradePreview = document.getElementById('tradePreview');
-            const currentPlayer = getCurrentPlayer();
+            const currentPlayer = getCurrentPlayer(gameState);
             const city = getCityById(currentPlayer.position, gameState);
             
             if (!city || !currentTrade.sourceId || !currentTrade.targetId || !currentTrade.quantity) {
@@ -1515,7 +1515,7 @@
                 v = currentTrade.step;
             }
             
-            const currentPlayer = getCurrentPlayer();
+            const currentPlayer = getCurrentPlayer(gameState);
             const cargoStats = {};
             currentPlayer.cargo.forEach(item => {
                 cargoStats[item.id] = (cargoStats[item.id] || 0) + 1;
