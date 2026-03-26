@@ -6,7 +6,15 @@
   "scripts": {
     "start": "python3 -m http.server 8080",
     "dev": "python3 -m http.server 8080",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node tests/run-tests.js",
+    "test:unit": "node tests/run-tests.js --type=unit",
+    "test:integration": "node tests/run-tests.js --type=integration",
+    "test:e2e": "node tests/run-tests.js --type=e2e",
+    "test:browser": "echo \"打开浏览器测试文件：打开 tests/e2e/ 目录下的 HTML 文件\"",
+    "test:verbose": "node tests/run-tests.js --verbose",
+    "test:coverage": "echo \"测试覆盖率功能暂未实现\"",
+    "test:report": "node tests/run-tests.js --output=json",
+    "test:help": "node tests/run-tests.js --help"
   },
   "keywords": [
     "silk-road",

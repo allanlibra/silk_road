@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>倒计时功能测试</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background: #1a1a2e;
+            color: #e6e6e6;
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            color: #4a90e2;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .test-section {
+            background: rgba(30, 30, 46, 0.95);
+            padding: 20px;
+            border-radius: 12px;
+            border: 2px solid #4a90e2;
+            margin-bottom: 20px;
+        }
+        
+        .test-section h2 {
+            color: #FFD700;
+            margin-top: 0;
+        }
+        
+        .button {
+            background: linear-gradient(135deg, #4a90e2, #2C6BB0);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 6px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin: 10px 5px;
+        }
+        
+        .button:hover {
+            background: linear-gradient(135deg, #2C6BB0, #1a4a8a);
+            transform: translateY(-2px);
+        }
+        
+        .button.success {
+            background: linear-gradient(135deg, #4caf50, #45a049);
+        }
+        
+        .button.warning {
+            background: linear-gradient(135deg, #ff9800, #f57c00);
+        }
+        
+        .log-container {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 15px;
+            height: 300px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 0.9rem;
+            margin-top: 20px;
+        }
+        
+        .log-entry {
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        .log-entry.system {
+            color: #a0c8ff;
+        }
+        
+        .log-entry.event {
+            color: #ffcc80;
+        }
+        
+        .log-entry.error {
+            color: #ff6b6b;
+        }
+        
+        .log-timestamp {
+            color: #888;
+            margin-right: 10px;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .status-connected {
+            background: #4caf50;
+            box-shadow: 0 0 8px rgba(76, 175, 80, 0.8);
+        }
+        
+        .status-disconnected {
+            background: #ff6b6b;
+        }
+        
+        .status-connecting {
+            background: #FFD700;
+            animation: pulse 1s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        #countdownOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+        }
+        
+        .countdown-content {
+            text-align: center;
+            color: white;
+            padding: 40px;
+            background: rgba(30, 30, 46, 0.95);
+            border-radius: 20px;
+            border: 3px solid #4a90e2;
+            box-shadow: 0 0 40px rgba(74, 144, 226, 0.5);
+            min-width: 300px;
+        }
+        
+        .countdown-title {
+            color: #FFD700;
+            font-size: 2rem;
+            margin-bottom: 20px;
+        }
+        
+        .countdown-display {
+            font-size: 4rem;
+            font-weight: bold;
+            color: #4a90e2;
+            margin: 20px 0;
+            text-shadow: 0 0 20px rgba(74, 144, 226, 0.8);
+        }
+        
+        .countdown-message {
+            color: #ccc;
+            font-size: 1.2rem;
+            margin-top: 20px;
+        }
+    </style>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+</head>
+<body>
+    <h1>🎮 多人联机倒计时功能测试</h1>
+    
+    <div class="test-section">
+        <h2>🔗 服务器连接测试</h2>
+        <div>
+            <span class="status-indicator" id="statusIndicator"></span>
+            <span id="statusText">未连接</span>
+        </div>
+        <div style="margin-top: 15px;">
+            <button class="button" onclick="connectToServer()">连接到服务器</button>
+            <button class="button warning" onclick="disconnectFromServer()">断开连接</button>
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>🏠 房间操作测试</h2>
+        <div>
+            <button class="button" onclick="createRoom()">创建房间</button>
+            <button class="button" onclick="joinRoom()">加入房间</button>
+            <button class="button" onclick="toggleReady()">切换准备状态</button>
+            <button class="button warning" onclick="leaveRoom()">离开房间</button>
+        </div>
+        <div style="margin-top: 15px;">
+            <input type="text" id="roomIdInput" placeholder="房间号" style="padding: 8px; border-radius: 4px; border: 1px solid #4a90e2; background: rgba(255,255,255,0.05); color: white;">
+            <input type="text" id="playerNameInput" placeholder="玩家名称" value="测试玩家" style="padding: 8px; border-radius: 4px; border: 1px solid #4a90e2; background: rgba(255,255,255,0.05); color: white;">
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>⏰ 倒计时功能测试</h2>
+        <div>
+            <button class="button success" onclick="simulateAutoStart()">模拟自动开始倒计时</button>
+            <button class="button" onclick="manualCountdown()">手动触发倒计时</button>
+        </div>
+        <div style="margin-top: 15px; color: #ccc;">
+            <p>测试说明：</p>
+            <ol>
+                <li>先连接到服务器</li>
+                <li>创建或加入房间</li>
+                <li>点击"准备"按钮</li>
+                <li>当所有玩家都准备时，服务器会自动触发5秒倒计时</li>
+                <li>倒计时结束后自动开始游戏</li>
+            </ol>
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>📜 事件日志</h2>
+        <div class="log-container" id="logContainer">
+            <div class="log-entry system">欢迎使用倒计时功能测试工具</div>
+            <div class="log-entry system">请先连接到服务器</div>
+        </div>
+        <div style="margin-top: 10px;">
+            <button class="button" onclick="clearLogs()">清空日志</button>
+        </div>
+    </div>
+    
+    <!-- 倒计时弹窗 -->
+    <div id="countdownOverlay">
+        <div class="countdown-content">
+            <h2 class="countdown-title">游戏即将开始</h2>
+            <div class="countdown-display" id="countdownDisplay">5</div>
+            <div class="countdown-message" id="countdownMessage">请准备进入游戏...</div>
+        </div>
+    </div>
+    
+    <script>
+        let socket = null;
+        let currentRoomId = null;
+        let isReady = false;
+        
+        // 添加日志
+        function addLog(message, type = 'system') {
+            const logContainer = document.getElementById('logContainer');
+            const timestamp = new Date().toLocaleTimeString();
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.innerHTML = `<span class="log-timestamp">${timestamp}</span> ${message}`;
+            logContainer.appendChild(entry);
+            logContainer.scrollTop = logContainer.scrollHeight;
+            console.log(`[${type}] ${message}`);
+        }
+        
+        // 更新连接状态
+        function updateConnectionStatus(connected) {
+            const indicator = document.getElementById('statusIndicator');
+            const statusText = document.getElementById('statusText');
+            
+            if (connected) {
+                indicator.className = 'status-indicator status-connected';
+                statusText.textContent = '已连接到服务器';
+            } else {
+                indicator.className = 'status-indicator status-disconnected';
+                statusText.textContent = '未连接';
+            }
+        }
+        
+        // 连接到服务器
+        function connectToServer() {
+            if (socket && socket.connected) {
+                addLog('已经连接到服务器', 'system');
+                return;
+            }
+            
+            const indicator = document.getElementById('statusIndicator');
+            indicator.className = 'status-indicator status-connecting';
+            document.getElementById('statusText').textContent = '正在连接...';
+            
+            socket = io();
+            
+            socket.on('connect', () => {
+                addLog('✅ 已连接到服务器', 'system');
+                updateConnectionStatus(true);
+                
+                // 设置事件监听
+                setupEventListeners();
+            });
+            
+            socket.on('disconnect', () => {
+                addLog('❌ 与服务器断开连接', 'error');
+                updateConnectionStatus(false);
+            });
+            
+            socket.on('connect_error', (error) => {
+                addLog(`❌ 连接错误: ${error.message}`, 'error');
+                updateConnectionStatus(false);
+            });
+        }
+        
+        // 设置事件监听
+        function setupEventListeners() {
+            if (!socket) return;
+            
+            // 房间事件
+            socket.on('room:created', (data) => {
+                addLog(`✅ 房间创建成功: ${data.roomId}`, 'system');
+                currentRoomId = data.roomId;
+            });
+            
+            socket.on('room:joined', (data) => {
+                addLog(`✅ 加入房间成功: ${data.roomId}`, 'system');
+                currentRoomId = data.roomId;
+                addLog(`房间内有 ${data.players.length} 名玩家`, 'system');
+            });
+            
+            socket.on('room:players', (data) => {
+                addLog(`👥 玩家列表更新: ${data.players.length} 名玩家`, 'system');
+                data.players.forEach(p => {
+                    addLog(`  ${p.name} ${p.isHost ? '👑' : ''} ${p.isReady ? '✅' : '❌'}`, 'system');
+                });
+            });
+            
+            // 自动开始倒计时事件
+            socket.on('room:autoStart', (data) => {
+                addLog(`⏰ 收到自动开始倒计时: ${data.message}`, 'event');
+                showCountdownOverlay(data.countdown || 5, data.message);
+            });
+            
+            // 游戏开始事件
+            socket.on('game:started', (data) => {
+                addLog(`🎮 游戏开始！`, 'event');
+                addLog(`当前玩家: ${data.gameState.players[data.gameState.currentPlayerIndex]?.name || '-'}`, 'event');
+                hideCountdownOverlay();
+            });
+            
+            // 错误事件
+            socket.on('room:error', (data) => {
+                addLog(`❌ 房间错误: ${data.message}`, 'error');
+            });
+        }
+        
+        // 断开连接
+        function disconnectFromServer() {
+            if (socket) {
+                socket.disconnect();
+                addLog('已断开与服务器的连接', 'system');
+                updateConnectionStatus(false);
+            }
+        }
+        
+        // 创建房间
+        function createRoom() {
+            if (!socket || !socket.connected) {
+                addLog('请先连接到服务器', 'error');
+                return;
+            }
+            
+            const playerName = document.getElementById('playerNameInput').value || '测试玩家';
+            socket.emit('createRoom', { playerName, maxPlayers: 4 });
+            addLog(`创建房间，玩家名称: ${playerName}`, 'system');
+        }
+        
+        // 加入房间
+        function joinRoom() {
+            if (!socket || !socket.connected) {
+                addLog('请先连接到服务器', 'error');
+                return;
+            }
+            
+            const roomId = document.getElementById('roomIdInput').value;
+            const playerName = document.getElementById('playerNameInput').value || '测试玩家';
+            
+            if (!roomId) {
+                addLog('请输入房间号', 'error');
+                return;
+            }
+            
+            socket.emit('joinRoom', { roomId, playerName });
+            addLog(`尝试加入房间: ${roomId}，玩家名称: ${playerName}`, 'system');
+        }
+        
+        // 切换准备状态
+        function toggleReady() {
+            if (!socket || !socket.connected) {
+                addLog('请先连接到服务器', 'error');
+                return;
+            }
+            
+            if (!currentRoomId) {
+                addLog('请先创建或加入房间', 'error');
+                return;
+            }
+            
+            isReady = !isReady;
+            socket.emit('toggleReady', isReady);
+            addLog(`${isReady ? '✅ 已准备' : '❌ 取消准备'}`, 'system');
+        }
+        
+        // 离开房间
+        function leaveRoom() {
+            if (!socket || !socket.connected) {
+                addLog('请先连接到服务器', 'error');
+                return;
+            }
+            
+            if (!currentRoomId) {
+                addLog('当前不在任何房间中', 'error');
+                return;
+            }
+            
+            socket.emit('leaveRoom');
+            currentRoomId = null;
+            isReady = false;
+            addLog('已离开房间', 'system');
+        }
+        
+        // 模拟自动开始倒计时
+        function simulateAutoStart() {
+            addLog('模拟服务器发送自动开始倒计时事件...', 'event');
+            
+            // 模拟服务器发送 room:autoStart 事件
+            if (socket && socket.connected) {
+                // 这里我们只是模拟，实际上服务器会在所有玩家准备后自动发送
+                showCountdownOverlay(5, '所有玩家已准备，5秒后自动开始游戏');
+                
+                // 模拟5秒后游戏开始
+                setTimeout(() => {
+                    if (socket && socket.connected) {
+                        // 模拟游戏开始事件
+                        const mockGameState = {
+                            gameState: {
+                                players: [
+                                    { id: 'test1', name: '测试玩家1', position: '长安', positionType: 'city', mode: 'camel', silver: 100, cargo: [] },
+                                    { id: 'test2', name: '测试玩家2', position: '长安', positionType: 'city', mode: 'camel', silver: 100, cargo: [] }
+                                ],
+                                currentPlayerIndex: 0,
+                                turn: 1
+                            }
+                        };
+                        
+                        // 触发游戏开始事件
+                        socket.emit('game:started', mockGameState);
+                    }
+                }, 5000);
+            } else {
+                addLog('未连接到服务器，无法模拟', 'error');
+            }
+        }
+        
+        // 手动触发倒计时
+        function manualCountdown() {
+            addLog('手动触发倒计时测试', 'event');
+            showCountdownOverlay(5, '手动触发倒计时测试');
+        }
+        
+        // 显示倒计时弹窗
+        function showCountdownOverlay(countdown, message) {
+            const overlay = document.getElementById('countdownOverlay');
+            const display = document.getElementById('countdownDisplay');
+            const messageEl = document.getElementById('countdownMessage');
+            
+            display.textContent = countdown;
+            messageEl.textContent = message || '请准备进入游戏...';
+            overlay.style.display = 'flex';
+            
+            addLog(`⏰ 显示倒计时弹窗: ${countdown}秒`, 'event');
+            
+            // 更新倒计时显示
+            let remaining = countdown;
+            const countdownInterval = setInterval(() => {
+                remaining--;
+                display.textContent = remaining;
+                
+                // 添加动画效果
+                display.style.transform = 'scale(1.2)';
+                setTimeout(() => {
+                    display.style.transform = 'scale(1)';
+                }, 200);
+                
+                if (remaining <= 0) {
+                    clearInterval(countdownInterval);
+                    addLog('🎮 倒计时结束，游戏即将开始！', 'event');
+                    
+                    // 倒计时结束后自动隐藏弹窗
+                    setTimeout(() => {
+                        hideCountdownOverlay();
+                    }, 1000);
+                }
+            }, 1000);
+        }
+        
+        // 隐藏倒计时弹窗
+        function hideCountdownOverlay() {
+            const overlay = document.getElementById('countdownOverlay');
+            overlay.style.display = 'none';
+            addLog('倒计时弹窗已关闭', 'system');
+        }
+        
+        // 清空日志
+        function clearLogs() {
+            const logContainer = document.getElementById('logContainer');
+            logContainer.innerHTML = '<div class="log-entry system">日志已清空</div>';
+            addLog('📜 日志已清空', 'system');
+        }
+        
+        // 页面加载完成后自动连接到服务器
+        window.addEventListener('DOMContentLoaded', () => {
+            addLog('页面加载完成，可以开始测试', 'system');
+        });
+    </script>

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>丝绸之路 - 模式选择</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'STKaiti', 'KaiTi', 'SimKaiti', 'Microsoft YaHei', serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        /* 背景装饰 */
+        .bg-decoration {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            opacity: 0.08;
+            pointer-events: none;
+        }
+        
+        .camel {
+            position: absolute;
+            font-size: 180px;
+            top: 15%;
+            left: -40px;
+            transform: rotate(-15deg);
+        }
+        
+        .ship {
+            position: absolute;
+            font-size: 160px;
+            bottom: 15%;
+            right: -20px;
+            transform: rotate(15deg);
+        }
+        
+        /* 主容器 */
+        .container {
+            width: 90%;
+            max-width: 450px;
+            z-index: 10;
+            text-align: center;
+        }
+        
+        /* 标题区域 */
+        .title-section {
+            margin-bottom: 50px;
+        }
+        
+        .main-title {
+            font-size: 3.2rem;
+            color: #FFD700;
+            text-shadow: 0 0 25px rgba(255, 215, 0, 0.5), 3px 3px 6px rgba(0, 0, 0, 0.5);
+            letter-spacing: 10px;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+        
+        .divider {
+            width: 70%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #FFD700, transparent);
+            margin: 20px auto;
+        }
+        
+        .sub-title {
+            font-size: 1.3rem;
+            color: #d4af37;
+            letter-spacing: 6px;
+            opacity: 0.9;
+        }
+        
+        /* 模式选择卡片 */
+        .mode-cards {
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+        
+        .mode-card {
+            background: linear-gradient(135deg, rgba(139, 69, 19, 0.85), rgba(101, 67, 33, 0.85));
+            border: 2px solid #d4af37;
+            border-radius: 15px;
+            padding: 30px 25px;
+            cursor: pointer;
+            transition: all 0.4s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .mode-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 215, 0, 0.2), transparent);
+            transition: left 0.6s;
+        }
+        
+        .mode-card:hover::before {
+            left: 100%;
+        }
+        
+        .mode-card:hover {
+            transform: translateY(-5px) scale(1.02);
+            box-shadow: 0 15px 40px rgba(255, 215, 0, 0.25);
+            border-color: #FFD700;
+        }
+        
+        .mode-icon {
+            font-size: 3.5rem;
+            margin-bottom: 15px;
+        }
+        
+        .mode-title {
+            font-size: 1.6rem;
+            color: #FFD700;
+            letter-spacing: 4px;
+            margin-bottom: 10px;
+        }
+        
+        .mode-desc {
+            font-size: 0.95rem;
+            color: #d4af37;
+            opacity: 0.9;
+            line-height: 1.6;
+        }
+        
+        /* 底部信息 */
+        .footer {
+            color: rgba(212, 175, 55, 0.5);
+            font-size: 0.9rem;
+            letter-spacing: 2px;
+        }
+        
+        /* 动画 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .container {
+            animation: fadeIn 0.8s ease;
+        }
+        
+        .mode-card:nth-child(1) { animation: fadeIn 0.8s ease 0.2s both; }
+        .mode-card:nth-child(2) { animation: fadeIn 0.8s ease 0.4s both; }
+    </style>
+</head>
+<body>
+    <div class="bg-decoration">
+        <div class="camel">🐫</div>
+        <div class="ship">🚢</div>
+    </div>
+    
+    <div class="container">
+        <div class="title-section">
+            <h1 class="main-title">丝绸之路</h1>
+            <div class="divider"></div>
+            <p class="sub-title">选择游戏模式</p>
+        </div>
+        
+        <div class="mode-cards">
+            <div class="mode-card" onclick="startLocalMode()">
+                <div class="mode-icon">🏠</div>
+                <div class="mode-title">本地游戏</div>
+                <div class="mode-desc">2-4人同设备轮流游玩<br>适合朋友聚会面对面游戏</div>
+            </div>
+            
+            <div class="mode-card" onclick="startOnlineMode()">
+                <div class="mode-icon">🌐</div>
+                <div class="mode-title">在线多人</div>
+                <div class="mode-desc">创建或加入房间<br>与全球玩家在线对战</div>
+            </div>
+        </div>
+        
+        <div class="footer">
+            丝绸之路 v1.0 · 丝路商途 · 贸易传奇
+        </div>
+    </div>
+    
+    <script>
+        // 本地游戏模式
+        function startLocalMode() {
+            // 先选择人数
+            const playerCount = prompt('请选择玩家人数（1-4）：', '2');
+            const count = parseInt(playerCount);
+            if (count >= 1 && count <= 4) {
+                window.location.href = `interactive-map-v4.html?players=${count}&mode=local`;
+            } else {
+                alert('请输入1-4之间的数字');
+            }
+        }
+        
+        // 在线多人模式
+        function startOnlineMode() {
+            window.location.href = 'multiplayer.html';
+        }
+    </script>
+</body>
+</html>

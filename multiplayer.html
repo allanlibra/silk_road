@@ -1,0 +1,3082 @@
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>丝绸之路 - 多人联机版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e6e6e6;
+            overflow: hidden;
+        }
+        
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+        
+        /* 左侧控制面板 */
+        .control-panel {
+            width: 300px;
+            background: rgba(30, 30, 46, 0.95);
+            padding: 20px;
+            border-right: 2px solid #4a90e2;
+            overflow-y: auto;
+            box-shadow: 5px 0 15px rgba(0, 0, 0, 0.3);
+        }
+        
+        .control-panel h1 {
+            color: #4a90e2;
+            margin-bottom: 10px;
+            font-size: 1.8rem;
+            text-align: center;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #4a90e2;
+        }
+        
+        .control-panel h2 {
+            color: #8B4513;
+            margin: 20px 0 10px 0;
+            font-size: 1.3rem;
+        }
+        
+        /* 地图与玩家面板容器 */
+        .map-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            background: #0f3460;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .map-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            background: #0f3460;
+            min-height: 400px;
+            margin-bottom: 140px;
+        }
+
+        .player-panel {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: row;
+            gap: 12px;
+            background: rgba(20, 20, 35, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-top: 2px solid rgba(74, 144, 226, 0.6);
+            padding: 12px 16px;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 -4px 25px rgba(0,0,0,0.45);
+            border-radius: 12px;
+            width: 800px;
+            z-index: 10;
+            min-height: 80px;
+            backdrop-filter: blur(10px);
+        }
+
+        #mapCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            cursor: grab;
+            width: 100%;
+            height: 100%;
+        }
+        
+        #mapCanvas:active {
+            cursor: grabbing;
+        }
+        
+        /* 游戏状态 */
+        .game-state {
+            background: rgba(74, 144, 226, 0.1);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid #4a90e2;
+        }
+        
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .stat-label {
+            color: #a0a0c0;
+        }
+        
+        .stat-value {
+            color: #ffffff;
+            font-weight: bold;
+        }
+        
+        /* 行情和货舱 */
+        .market-section {
+            background: rgba(139, 69, 19, 0.1);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid #8B4513;
+        }
+
+        .market-section h2 {
+            margin-bottom: 10px;
+            color: #FFD700;
+            font-size: 1.2rem;
+        }
+
+        .market-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .market-card {
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 8px;
+            min-height: 70px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            color: #f6f6f6;
+            cursor: pointer;
+        }
+
+        .trade-menu-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.35);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .trade-menu {
+            background: #1a1a2e;
+            border: 1px solid #4a90e2;
+            border-radius: 10px;
+            width: 300px;
+            padding: 12px;
+            color: #ffffff;
+            box-shadow: 0 0 16px rgba(0,0,0,0.5);
+        }
+
+        .trade-menu h3 {
+            margin-bottom: 8px;
+            color: #ffd700;
+            font-size: 1rem;
+        }
+
+        .trade-menu button {
+            width: 100%;
+            text-align: left;
+            margin-bottom: 6px;
+            background: rgba(255,255,255,0.08);
+            color: #fff;
+            border: 1px solid #555;
+            border-radius: 6px;
+            padding: 8px;
+            cursor: pointer;
+        }
+
+        .trade-menu button:hover {
+            background: rgba(74, 144, 226, 0.3);
+        }
+
+        .market-card .item-name {
+            font-size: 0.95rem;
+            font-weight: bold;
+        }
+
+        .market-card .rate {
+            font-size: 0.9rem;
+            color: #FFD700;
+            margin-top: 6px;
+        }
+
+        .market-card.highlight1, .cargo-hold-item.highlight1 {
+            border-color: #4caf50;
+            box-shadow: 0 0 10px rgba(76, 175, 80, 0.4);
+            background: rgba(76, 175, 80, 0.1);
+        }
+
+        .market-card.highlight2, .cargo-hold-item.highlight2 {
+            border-color: #ff9800;
+            box-shadow: 0 0 10px rgba(255, 152, 0, 0.6);
+            background: rgba(255, 152, 0, 0.15);
+        }
+
+        .market-list, .cargo-hold-list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            min-height: 64px;
+        }
+
+        .cargo-hold-item {
+            min-width: 96px;
+            flex: 1 1 22%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            padding: 8px;
+            font-size: 0.85rem;
+            color: #f5f5f5;
+            white-space: nowrap;
+        }
+
+        .cargo-hold-item.empty {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px dashed rgba(255,255,255,0.2);
+            color: #ccc;
+            justify-content: center;
+        }
+
+        /* 骰子区域 */
+        .dice-area, .cargo-hold {
+            display: flex;
+            text-align: center;
+            margin: 0;
+            padding: 8px;
+            background: rgba(139, 69, 19, 0.1);
+            border-radius: 8px;
+            border: 1px solid #8B4513;
+            min-height: 120px;
+            gap: 8px;
+        }
+
+        .dice-area {
+            flex: 1 1 30%;
+            flex-direction: row;
+        }
+
+        .cargo-hold {
+            flex: 1 1 65%;
+            flex-direction: column;
+        }
+        
+        .dice {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #4caf50, #45a049);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            margin-bottom: 15px;
+            user-select: none;
+            margin:auto;
+        }
+        
+        .dice:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+        }
+        
+        .dice.rolling {
+            animation: rollAnimation 0.5s ease-in-out infinite;
+        }
+        
+        @keyframes rollAnimation {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(90deg) scale(1.1); }
+            50% { transform: rotate(180deg) scale(1); }
+            75% { transform: rotate(270deg) scale(1.1); }
+        }
+        
+        .dice.event {
+            background: linear-gradient(135deg, #ff9800, #f57c00);
+        }
+        
+        /* 按钮样式 */
+        .button {
+            background: linear-gradient(135deg, #4a90e2, #2C6BB0);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 6px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            width: 100%;
+            margin-top: 10px;
+            font-weight: 500;
+        }
+        
+        .button:hover {
+            background: linear-gradient(135deg, #2C6BB0, #1a4a8a);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(42, 107, 176, 0.4);
+        }
+        
+        .button:active {
+            transform: translateY(0);
+        }
+        
+        .button.secondary {
+            background: linear-gradient(135deg, #8B4513, #654321);
+        }
+        
+        .button.secondary:hover {
+            background: linear-gradient(135deg, #654321, #4a2f1a);
+        }
+        
+        .button.success {
+            background: linear-gradient(135deg, #4caf50, #45a049);
+        }
+        
+        .button.success:hover {
+            background: linear-gradient(135deg, #45a049, #3d8b40);
+        }
+        
+        .button.warning {
+            background: linear-gradient(135deg, #ff9800, #f57c00);
+        }
+        
+        .button.warning:hover {
+            background: linear-gradient(135deg, #f57c00, #e65100);
+        }
+        
+        .button.small {
+            padding: 8px 15px;
+            font-size: 0.9rem;
+        }
+
+        .button.medium {
+            width: 80px;
+            height: 80px;
+            padding: 16px 16px;
+            font-size: 1.8rem;
+        }
+
+        .button:disabled,
+        .button.disabled {
+            background: #4c586a !important;
+            color: #d7dde8 !important;
+            border-color: #3f4a5b !important;
+            cursor: not-allowed;
+            box-shadow: none !important;
+            opacity: 0.65;
+        }
+        
+        /* 游戏日志 - 优化版 */
+        .game-log {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            height: 250px;
+            overflow-y: auto;
+            position: relative;
+        }
+        
+        .game-log-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .log-controls {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .log-filter-btn {
+            padding: 4px 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #ccc;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .log-filter-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+        
+        .log-filter-btn.active {
+            background: rgba(74, 144, 226, 0.2);
+            border-color: #4a90e2;
+            color: #fff;
+        }
+        
+        .log-clear-btn {
+            padding: 4px 8px;
+            background: rgba(255, 107, 107, 0.1);
+            border: 1px solid rgba(255, 107, 107, 0.3);
+            color: #ff6b6b;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .log-clear-btn:hover {
+            background: rgba(255, 107, 107, 0.2);
+        }
+        
+        .log-entry {
+            padding: 8px 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 0.85rem;
+            color: #cccccc;
+            line-height: 1.4;
+            border-left: 3px solid transparent;
+            margin: 2px 0;
+            border-radius: 2px;
+            transition: all 0.2s ease;
+        }
+        
+        .log-entry:hover {
+            background: rgba(255, 255, 255, 0.03);
+        }
+        
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+        
+        .log-entry.new {
+            background: rgba(74, 144, 226, 0.05);
+            border-left-color: #4a90e2;
+            animation: highlightFade 2s ease-out;
+        }
+        
+        @keyframes highlightFade {
+            0% { background: rgba(74, 144, 226, 0.15); }
+            100% { background: rgba(74, 144, 226, 0.05); }
+        }
+        
+        .log-entry.system {
+            border-left-color: #4a90e2;
+            color: #a0c8ff;
+        }
+        
+        .log-entry.move {
+            border-left-color: #4caf50;
+            color: #a5d6a7;
+        }
+        
+        .log-entry.trade {
+            border-left-color: #FFD700;
+            color: #fff59d;
+        }
+        
+        .log-entry.event {
+            border-left-color: #ff9800;
+            color: #ffcc80;
+        }
+        
+        .log-entry.error {
+            border-left-color: #ff6b6b;
+            color: #ffb3b3;
+            background: rgba(255, 107, 107, 0.05);
+        }
+        
+        .log-entry.chat {
+            border-left-color: #9c27b0;
+            color: #e1bee7;
+        }
+        
+        .log-entry.connection {
+            border-left-color: #00bcd4;
+            color: #b2ebf2;
+        }
+        
+        .log-timestamp {
+            color: #888;
+            font-size: 0.75rem;
+            margin-right: 8px;
+            opacity: 0.7;
+        }
+        
+        .log-icon {
+            margin-right: 6px;
+            font-size: 0.9rem;
+        }
+        
+        .log-empty {
+            text-align: center;
+            padding: 30px 20px;
+            color: #666;
+            font-size: 0.9rem;
+        }
+        
+        .log-empty-icon {
+            font-size: 2rem;
+            margin-bottom: 10px;
+            opacity: 0.5;
+        }
+        
+        /* 控制提示 */
+        .controls-hint {
+            margin-top: 20px;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            font-size: 0.85rem;
+            color: #a0a0c0;
+            text-align: center;
+        }
+        
+        /* 响应式调整 */
+        @media (max-width: 1200px) {
+            .container {
+                flex-direction: column;
+            }
+            
+            .control-panel {
+                width: 100%;
+                height: 50vh;
+                border-right: none;
+                border-bottom: 2px solid #4a90e2;
+            }
+            
+            .map-container {
+                height: 50vh;
+            }
+        }
+        
+        /* 格子标记 */
+        .grid-marker {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: rgba(255, 255, 255, 0.7);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 1;
+        }
+        
+        .grid-marker.reachable {
+            background: rgba(76, 175, 80, 0.9);
+            box-shadow: 0 0 8px rgba(76, 175, 80, 0.8);
+            cursor: pointer;
+            pointer-events: auto;
+        }
+        
+        .grid-marker.reachable:hover {
+            background: #4caf50;
+            transform: translate(-50%, -50%) scale(1.3);
+            box-shadow: 0 0 12px rgba(76, 175, 80, 1);
+        }
+        
+        /* 城市悬停提示 */
+        #cityTooltip {
+            position: absolute;
+            display: none;
+            background: rgba(0, 0, 0, 0.85);
+            color: #fff;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #4a90e2;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            z-index: 1000;
+            max-width: 300px;
+            pointer-events: none;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+        
+        /* 联机大厅样式 */
+        .lobby {
+            background: rgba(30, 30, 46, 0.95);
+            padding: 20px;
+            border-radius: 12px;
+            border: 2px solid #4a90e2;
+            margin-bottom: 20px;
+        }
+        
+        .lobby h2 {
+            color: #4a90e2;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        
+        .lobby-section {
+            margin-bottom: 15px;
+        }
+        
+        .player-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .player-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .player-item.host {
+            border-color: #4a90e2;
+            background: rgba(74, 144, 226, 0.1);
+        }
+        
+        .player-item.ready {
+            border-color: #4caf50;
+            background: rgba(76, 175, 80, 0.1);
+        }
+        
+        .room-code {
+            font-size: 1.5rem;
+            font-weight: bold;
+            text-align: center;
+            color: #FFD700;
+            letter-spacing: 2px;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 10px;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+        
+        /* 优化后的聊天框样式 */
+        .chat-box {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 10px;
+            margin-top: 20px;
+        }
+        
+        .chat-messages {
+            height: 100px;
+            overflow-y: auto;
+            margin-bottom: 10px;
+            padding: 5px;
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: 4px;
+        }
+        
+        .chat-input {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .chat-input input {
+            flex: 1;
+            padding: 8px 12px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.05);
+            color: white;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+        
+        .chat-input input:focus {
+            outline: none;
+            border-color: #4a90e2;
+            box-shadow: 0 0 0 2px rgba(74, 144, 226, 0.2);
+        }
+        
+        .chat-input button {
+            width: 80px;
+            padding: 8px 12px;
+            font-size: 0.9rem;
+        }
+        
+        /* 连接状态样式 */
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .connection-status.connecting {
+            border-color: #FFD700;
+            background: rgba(255, 215, 0, 0.05);
+        }
+        
+        .connection-status.connected {
+            border-color: #4caf50;
+            background: rgba(76, 175, 80, 0.05);
+        }
+        
+        .connection-status.error {
+            border-color: #ff6b6b;
+            background: rgba(255, 107, 107, 0.05);
+        }
+        
+        .status-icon {
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+        
+        .status-text {
+            flex: 1;
+            font-size: 0.95rem;
+        }
+        
+        /* 房间卡片样式 */
+        .room-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            transition: all 0.2s ease;
+        }
+        
+        .room-card:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 215, 0, 0.5);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+        
+        .room-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .room-card-title {
+            color: #FFD700;
+            font-weight: bold;
+            font-size: 1rem;
+        }
+        
+        .room-card-info {
+            color: #888;
+            font-size: 0.85rem;
+            margin-bottom: 8px;
+        }
+        
+        .room-card-actions {
+            display: flex;
+            justify-content: flex-end;
+        }
+        
+        /* 加载动画 */
+        .loading-spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #4a90e2;
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* 刷新按钮动画 */
+        .refresh-button.refreshing {
+            animation: spin 1s linear infinite;
+        }
+        
+        /* 空房间提示 */
+        .empty-rooms {
+            text-align: center;
+            padding: 30px 20px;
+            color: #888;
+            font-size: 0.9rem;
+        }
+        
+        .empty-rooms-icon {
+            font-size: 2rem;
+            margin-bottom: 10px;
+            opacity: 0.5;
+        }
+        
+        /* 标签页样式 */
+        .tab-container {
+            margin-bottom: 20px;
+        }
+        
+        .tab-buttons {
+            display: flex;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            margin-bottom: 15px;
+        }
+        
+        .tab-button {
+            padding: 8px 16px;
+            background: none;
+            border: none;
+            color: #888;
+            font-size: 0.9rem;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s ease;
+        }
+        
+        .tab-button:hover {
+            color: #fff;
+        }
+        
+        .tab-button.active {
+            color: #4a90e2;
+            border-bottom-color: #4a90e2;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        /* 创建房间表单优化 */
+        .create-room-form {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        
+        .form-label {
+            color: #ccc;
+            font-size: 0.9rem;
+        }
+        
+        .form-input {
+            padding: 8px 12px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.05);
+            color: white;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+        
+        .form-input:focus {
+            outline: none;
+            border-color: #4a90e2;
+            box-shadow: 0 0 0 2px rgba(74, 144, 226, 0.2);
+        }
+        
+        .player-count-buttons {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .player-count-button {
+            flex: 1;
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #ccc;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .player-count-button:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+        
+        .player-count-button.active {
+            background: rgba(74, 144, 226, 0.2);
+            border-color: #4a90e2;
+            color: #fff;
+        }
+        
+        .visibility-toggle {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .visibility-option {
+            flex: 1;
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #ccc;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+        
+        .visibility-option:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+        
+        .visibility-option.active {
+            background: rgba(74, 144, 226, 0.2);
+            border-color: #4a90e2;
+            color: #fff;
+        }
+        
+        /* 手动加入区域 */
+        .manual-join {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .manual-join-inputs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        
+        .manual-join-inputs input {
+            flex: 1;
+            padding: 8px 12px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.05);
+            color: white;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+        
+        .manual-join-inputs input:focus {
+            outline: none;
+            border-color: #4a90e2;
+            box-shadow: 0 0 0 2px rgba(74, 144, 226, 0.2);
+        }
+        
+        .manual-join-button {
+            width: 100%;
+        }
+    </style>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- 左侧控制面板 -->
+        <div class="control-panel">
+            <h1>🐫 丝绸之路🚢 - 多人联机版</h1>
+            
+        <!-- 联机大厅入口按钮已移除，页面加载时直接弹出联机大厅 -->
+            
+            <!-- 游戏状态 -->
+            <div class="game-state" style="display: none;" id="gameStatePanel">
+                <div class="stat-row">
+                    <span class="stat-label">房间</span>
+                    <span class="stat-value" id="roomNameDisplay">-</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">模式</span>
+                    <span class="stat-value" id="gameModeDisplay">单机</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">在线玩家</span>
+                    <span class="stat-value" id="onlinePlayersDisplay">0/4</span>
+                </div>
+            </div>
+            
+            <div class="market-section">
+                <h2>行情</h2>
+                <div id="marketHeader" style="margin-bottom: 8px; color: #ffffff; font-size: 0.95rem;">当前城市: -</div>
+                <div id="marketGrid" class="market-grid">
+                    <!-- 行情四宫格 -->
+                </div>
+            </div>
+
+            <div id="tradeMenuOverlay" class="trade-menu-overlay" onclick="closeTradeMenu()">
+                <div class="trade-menu" onclick="event.stopPropagation()">
+                    <h3 id="tradeMenuTitle">选择交易源</h3>
+                    <div id="tradeMenuButtons"></div>
+                    <div id="tradeQuantityArea" style="margin-top: 8px; display: none;">
+                        <div style="margin-bottom:6px; color:#fff;">交易数量</div>
+                        <div style="display:flex; gap:6px; align-items:center;">
+                            <button class="button small" id="tradeDecrease">-</button>
+                            <input id="tradeQuantityInput" type="number" value="0" min="0" style="width:70px; text-align:center;" />
+                            <button class="button small" id="tradeIncrease">+</button>
+                        </div>
+                        <div style="margin-top:6px; font-size:0.85rem; color:#ccc;" id="tradeQuantityHint">按行情比例步进</div>
+                        <div style="margin-top:6px; color:#f5f5f5;" id="tradePreview">预计获得：0</div>
+                        <button class="button small success" id="tradeConfirmBtn" style="margin-top:8px;">确认兑换</button>
+                    </div>
+                    <button class="button small warning" style="margin-top:8px;" onclick="closeTradeMenu()">取消交易</button>
+                </div>
+            </div>
+
+            <div class="game-log">
+                <div class="game-log-header">
+                    <h2 style="margin: 0; font-size: 1.2rem;">📜 游戏日志</h2>
+                    <div class="log-controls">
+                        <button class="log-filter-btn active" onclick="filterLogs('all')">全部</button>
+                        <button class="log-filter-btn" onclick="filterLogs('system')">系统</button>
+                        <button class="log-filter-btn" onclick="filterLogs('game')">游戏</button>
+                        <button class="log-clear-btn" onclick="clearLogs()">清空</button>
+                    </div>
+                </div>
+                <div id="logContent">
+                    <div class="log-entry system">欢迎来到丝绸之路多人联机版！</div>
+                    <div class="log-entry system">新特性：</div>
+                    <div class="log-entry system">• 实时多人联机对战</div>
+                    <div class="log-entry system">• 创建/加入房间</div>
+                    <div class="log-entry system">• 实时状态同步</div>
+                    <div class="log-entry system">• 房间内聊天</div>
+                </div>
+            </div>
+            <div class="controls-hint">
+                🎮 提示：先连接到服务器，然后创建或加入房间
+            </div>
+        </div>
+
+        <!-- 玩家选择窗口 -->
+        <div id="playerSelectOverlay" class="trade-menu-overlay" style="display: none;">
+            <div class="trade-menu" style="width: 400px;">
+                <h3>选择玩家人数</h3>
+                <div style="margin-bottom: 15px; color: #ccc; font-size: 0.9rem;">选择游戏中的玩家数量（2-4人）</div>
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 20px;">
+                    <button class="button" id="player2Btn">2 人游戏</button>
+                    <button class="button" id="player3Btn">3 人游戏</button>
+                    <button class="button" id="player4Btn">4 人游戏</button>
+                    <button class="button secondary" id="player1Btn">单人游戏</button>
+                </div>
+                <button class="button warning" onclick="closePlayerSelect()">取消</button>
+            </div>
+        </div>
+
+        <!-- 事件对话框 -->
+        <div id="eventDialogOverlay" class="trade-menu-overlay" style="display: none;">
+            <div class="trade-menu" style="width: 400px;">
+                <h3 id="eventDialogTitle">事件标题</h3>
+                <div id="eventDialogDescription" style="margin-bottom: 10px; color: #ccc; font-size: 0.9rem;">事件描述</div>
+                <div id="eventDialogEffect" style="margin-bottom: 15px; color: #ffd700; font-weight: bold;">事件效果</div>
+                <button class="button success" style="width: 100%;" onclick="closeEventDialog()">确定</button>
+            </div>
+        </div>
+
+        <!-- 联机大厅弹窗 - 更紧凑的布局 -->
+        <div id="lobbyOverlay" class="trade-menu-overlay" style="display: none;">
+            <div class="trade-menu" style="width: 600px; max-height: 85vh; overflow-y: auto;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                    <h2 style="color: #4a90e2; margin: 0; font-size: 1.3rem;">🎮 联机大厅</h2>
+                    <button class="button small warning" onclick="closeLobby()" style="width: 32px; padding: 6px;">✕</button>
+                </div>
+                
+                <!-- 玩家名称显示区域 -->
+                <div class="player-name-display" style="margin-bottom: 15px; padding: 10px; background: rgba(255, 255, 255, 0.05); border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.1);">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <div style="color: #ccc; font-size: 0.9rem; flex-shrink: 0;">玩家名称:</div>
+                        <input id="playerNameDisplay" type="text" class="player-name-input" 
+                               style="flex: 1; padding: 8px 12px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.05); color: white; border-radius: 4px; font-size: 0.95rem;"
+                               placeholder="点击输入名称">
+                        <button class="random-name-btn" onclick="generateRandomNameForDisplay()" 
+                                style="padding: 8px 12px; background: rgba(74, 144, 226, 0.2); border: 1px solid #4a90e2; color: #4a90e2; border-radius: 4px; cursor: pointer; font-size: 0.9rem; white-space: nowrap;">
+                            🎲 随机
+                        </button>
+                    </div>
+                    <div id="nameHint" style="margin-top: 5px; font-size: 0.8rem; color: #888; text-align: center;">
+                        点击名字框可编辑，离开时自动保存
+                    </div>
+                </div>
+                
+                <div id="lobbyContent">
+                    <!-- 连接状态 -->
+                    <div id="connectionStatus" class="connection-status connecting">
+                        <div class="status-icon">🔄</div>
+                        <div class="status-text">正在连接到服务器...</div>
+                    </div>
+                    
+                    <!-- 标签页 -->
+                    <div class="tab-container">
+                        <div class="tab-buttons">
+                            <button class="tab-button active" onclick="switchTab('rooms')">可用房间</button>
+                            <button class="tab-button" onclick="switchTab('create')">创建房间</button>
+                        </div>
+                        
+                        <!-- 可用房间标签页 -->
+                        <div id="roomsTab" class="tab-content active">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                                <h3 style="color: #FFD700; margin: 0;">可用房间</h3>
+                                <button class="button small refresh-button" onclick="refreshRoomList()" id="refreshBtn">
+                                    <span id="refreshText">刷新列表</span>
+                                    <span id="refreshSpinner" class="loading-spinner" style="display: none;"></span>
+                                </button>
+                            </div>
+                            
+                            <div id="availableRooms" style="min-height: 200px; margin-bottom: 20px;">
+                                <div class="empty-rooms">
+                                    <div class="empty-rooms-icon">🏠</div>
+                                    <div>暂无可用房间</div>
+                                    <div style="font-size: 0.8rem; margin-top: 5px; color: #666;">创建房间或等待其他玩家创建</div>
+                                </div>
+                            </div>
+                            
+                            <!-- 手动加入区域 -->
+                            <div class="manual-join">
+                                <div style="color: #ccc; font-size: 0.9rem; margin-bottom: 10px;">手动加入房间</div>
+                                <div class="manual-join-inputs">
+                                    <input id="roomId" type="text" placeholder="房间号" class="form-input">
+                                    <input id="roomPassword" type="password" placeholder="密码(可选)" class="form-input">
+                                </div>
+                                <button class="button small manual-join-button" onclick="joinRoom()">加入房间</button>
+                            </div>
+                        </div>
+                        
+                        <!-- 创建房间标签页 -->
+                        <div id="createTab" class="tab-content">
+                            <h3 style="color: #FFD700; margin-bottom: 20px;">创建房间</h3>
+                            
+                            <div class="create-room-form">
+                                <div class="form-group">
+                                    <div style="color: #ccc; font-size: 0.9rem; margin-bottom: 8px; padding: 8px; background: rgba(74, 144, 226, 0.1); border-radius: 4px; border: 1px solid rgba(74, 144, 226, 0.3);">
+                                        <div>玩家名称: <span id="createRoomPlayerName" style="color: #fff; font-weight: bold;">-</span></div>
+                                        <div style="font-size: 0.8rem; color: #888; margin-top: 4px;">名称在上方区域设置</div>
+                                    </div>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label class="form-label">游戏人数</label>
+                                    <div class="player-count-buttons">
+                                        <button class="player-count-button" onclick="setPlayerCount(2)">2人</button>
+                                        <button class="player-count-button" onclick="setPlayerCount(3)">3人</button>
+                                        <button class="player-count-button active" onclick="setPlayerCount(4)">4人</button>
+                                    </div>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label class="form-label">房间类型</label>
+                                    <div class="visibility-toggle">
+                                        <button class="visibility-option active" onclick="setVisibility('public')">公开房间</button>
+                                        <button class="visibility-option" onclick="setVisibility('private')">私密房间</button>
+                                    </div>
+                                </div>
+                                
+                                <button class="button success" id="createRoomBtn" onclick="createRoom()">创建房间</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 房间信息 -->
+                    <div id="roomInfo" style="display: none;">
+                        <div class="room-code" id="roomCodeDisplay">房间: -</div>
+                        <div id="playerList" class="player-list" style="margin: 20px 0;"></div>
+                        <div style="display: flex; gap: 10px; margin-top: 20px;">
+                            <button class="button small" id="readyBtn" onclick="toggleReady()">准备</button>
+                            <button class="button small warning" onclick="leaveRoom()">离开房间</button>
+                        </div>
+                        <div id="startGameBtnContainer" style="margin-top: 15px; display: none;">
+                            <button class="button success" onclick="startMultiplayerGame()">开始游戏</button>
+                        </div>
+                    </div>
+                    
+                    <!-- 聊天框 -->
+                    <div class="chat-box">
+                        <div id="chatMessages" class="chat-messages"></div>
+                        <div class="chat-input">
+                            <input id="chatInput" type="text" placeholder="输入聊天消息..." onkeypress="handleChatKeyPress(event)">
+                            <button class="button small" onclick="sendChatMessage()">发送</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="map-panel">
+            <div class="map-container">
+                <canvas id="mapCanvas"></canvas>
+                <!-- 格子标记将在这里动态生成 -->
+                <div id="gridMarkers"></div>
+                <!-- 城市悬停提示 -->
+                <div id="cityTooltip"></div>
+            </div>
+            <div class="player-panel" id="playerPanel" style="display: none;">
+                <!-- 左侧：日期和玩家信息模块 -->
+                <div class="date-info" style="flex: 0 0 180px; display: flex; flex-direction: column; justify-content: center; padding: 0 15px; background: rgba(30, 30, 46, 0.7); border-radius: 8px; margin-right: 12px;">
+                    <div style="text-align: center; margin-bottom: 10px;">
+                        <div style="font-size: 0.9rem; color: #a0a0c0; margin-bottom: 4px;">当前日期</div>
+                        <div id="currentDateDisplay" style="font-size: 1.2rem; font-weight: bold; color: #FFD700;">元年1月</div>
+                    </div>
+                    <div style="text-align: center;">
+                        <div style="font-size: 0.9rem; color: #a0a0c0; margin-bottom: 4px;">当前玩家</div>
+                        <div id="currentPlayerDisplay" style="font-size: 1.1rem; font-weight: bold; color: #4a90e2;">-</div>
+                    </div>
+                    <div id="seasonEventIndicator" style="margin-top: 8px; padding: 4px 8px; background: rgba(255, 152, 0, 0.2); border-radius: 4px; border-left: 3px solid #ff9800; display: none;">
+                        <div style="font-size: 0.8rem; color: #ff9800; font-weight: bold;">🌤️ 季节事件生效中</div>
+                    </div>
+                </div>
+                
+                <div class="dice-area">
+                    <div class="dice" id="diceElement" onclick="rollDice()">点击开始</div>
+                    <button class="dice" onclick="endTurn()">结束回合</button>
+                    <div>
+                        <div id="modeInfo" style="margin:8px 0; color:#fff; font-size:0.9rem;">骆驼</div>
+                        <button class="button small" id="toggleModeBtn" onclick="toggleMode()">切换形态</button>
+                    </div>
+                </div>
+                <div class="cargo-hold" style="margin-left: 12px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0px; padding-left: 20px; padding-right: 20px;">
+                        <h2 style="margin: 0; font-size: 1.2rem;">货舱</h2>
+                        <div id="cargoSilverDisplay" style="color: #ffffff; font-size: 0.95rem; font-weight: bold;">白银: 0 两</div>
+                    </div>
+                    <ul id="cargoHoldList" class="cargo-hold-list"></ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // 导入模块
+        import { 
+            createGameState,
+            cargoTypes,
+            silverConfig,
+            PLAYER_COLORS,
+            PLAYER_NAMES
+        } from './src/modules/game-state.js';
+        
+        import {
+            initMap,
+            renderMap,
+            renderGridMarkers,
+            handleResize,
+            initMapInteractions,
+            getCityById,
+            getMarketRates
+        } from './src/modules/map-renderer.js';
+        
+        import {
+            initTradeSystem,
+            executeTrade
+        } from './src/modules/trade-system.js';
+        
+        import {
+            initPlayerManager,
+            startGameWithPlayers as startPlayers,
+            getCurrentPlayer,
+            getAllPlayers,
+            switchToNextPlayer,
+            updatePlayerInfoDisplay,
+            getCurrentPlayerIndex,
+            getPlayerManagerState
+        } from './src/modules/player-manager.js';
+        
+        // 导入网络模块
+        import MultiplayerAdapter from './src/modules/network/multiplayer-adapter.js';
+
+        // 全局游戏状态
+        let gameState = null;
+        let multiplayerAdapter = null;
+        let isMultiplayerMode = false;
+        let isInGame = false;
+
+        // 季节事件系统
+        let currentSeason = null;
+        let seasonEffects = {};
+
+        // 季节事件定义
+        const SEASON_EVENTS = {
+            spring: {
+                west: { title: '西域沙尘暴', description: '春季沙尘暴席卷西域', effect: '骆驼移动消耗+1' },
+                east: { title: '东方茶叶丰收', description: '春季东方茶叶大丰收', effect: '茶叶价格-30%' },
+                central: { title: '中亚无特殊', description: '中亚地区春季无特殊事件', effect: '无特殊效果' },
+                sea: { title: '海上季风有利', description: '春季季风有利于航行', effect: '帆船移动消耗-1' }
+            },
+            summer: {
+                west: { title: '西域无特殊', description: '西域夏季无特殊事件', effect: '无特殊效果' },
+                east: { title: '东方梅雨季节', description: '东方进入梅雨季节', effect: '移动速度-1' },
+                central: { title: '中亚无特殊', description: '中亚地区夏季无特殊事件', effect: '无特殊效果' },
+                sea: { title: '海盗猖獗', description: '夏季海盗活动频繁', effect: '遇海盗概率+40%' }
+            },
+            autumn: {
+                west: { title: '西域无特殊', description: '西域秋季无特殊事件', effect: '无特殊效果' },
+                east: { title: '东方无特殊', description: '东方秋季无特殊事件', effect: '无特殊效果' },
+                central: { title: '中亚香料丰收', description: '中亚香料大丰收', effect: '香料价格-30%' },
+                sea: { title: '海上风暴季节', description: '秋季海上风暴频繁', effect: '遇风暴概率+40%' }
+            },
+            winter: {
+                west: { title: '西域严寒', description: '西域冬季严寒', effect: '骆驼损耗+10%' },
+                east: { title: '东方无特殊', description: '东方冬季无特殊事件', effect: '无特殊效果' },
+                central: { title: '中亚无特殊', description: '中亚地区冬季无特殊事件', effect: '无特殊效果' },
+                sea: { title: '海上无特殊', description: '海上冬季无特殊事件', effect: '无特殊效果' }
+            }
+        };
+
+        // 季节名称映射
+        const SEASON_NAMES = {
+            spring: '春季',
+            summer: '夏季',
+            autumn: '秋季',
+            winter: '冬季'
+        };
+
+        // 根据月份获取季节
+        function getSeasonByMonth(month) {
+            if (month >= 3 && month <= 5) return 'spring';
+            if (month >= 6 && month <= 8) return 'summer';
+            if (month >= 9 && month <= 11) return 'autumn';
+            return 'winter'; // 12, 1, 2月
+        }
+
+        // 触发季节事件
+        function triggerSeasonEvent(season) {
+            currentSeason = season;
+            seasonEffects = SEASON_EVENTS[season] || {};
+            
+            // 显示季节事件弹窗
+            showSeasonEventDialog(season);
+            
+            // 更新季节事件指示器
+            updateSeasonIndicator();
+            
+            // 添加日志
+            addLog(`🌤️ 季节变化：${SEASON_NAMES[season]}`, 'system');
+            Object.entries(seasonEffects).forEach(([region, event]) => {
+                if (event.effect !== '无特殊效果') {
+                    addLog(`📍 ${region === 'west' ? '西域' : region === 'east' ? '东方' : region === 'central' ? '中亚' : '海上'}: ${event.effect}`, 'system');
+                }
+            });
+        }
+
+        // 显示季节事件弹窗（3秒自动关闭）
+        function showSeasonEventDialog(season) {
+            const overlay = document.getElementById('eventDialogOverlay');
+            const titleEl = document.getElementById('eventDialogTitle');
+            const descEl = document.getElementById('eventDialogDescription');
+            const effectEl = document.getElementById('eventDialogEffect');
+            
+            if (!overlay || !titleEl || !descEl || !effectEl) return;
+            
+            const seasonName = SEASON_NAMES[season];
+            const events = SEASON_EVENTS[season];
+            
+            let description = `${seasonName}来临，各地区事件：\n`;
+            let effects = '';
+            
+            Object.entries(events).forEach(([region, event]) => {
+                const regionName = region === 'west' ? '西域' : region === 'east' ? '东方' : region === 'central' ? '中亚' : '海上';
+                description += `\n${regionName}: ${event.title}`;
+                if (event.effect !== '无特殊效果') {
+                    effects += `${regionName}: ${event.effect}\n`;
+                }
+            });
+            
+            titleEl.textContent = `${seasonName}事件`;
+            descEl.textContent = description;
+            effectEl.textContent = effects || '无特殊效果';
+            
+            overlay.style.display = 'flex';
+            
+            // 3秒后自动关闭
+            setTimeout(() => {
+                closeEventDialog();
+            }, 3000);
+        }
+
+        // 更新季节事件指示器
+        function updateSeasonIndicator() {
+            const indicator = document.getElementById('seasonEventIndicator');
+            if (!indicator) return;
+            
+            if (currentSeason) {
+                indicator.style.display = 'block';
+                const seasonText = indicator.querySelector('div');
+                if (seasonText) {
+                    seasonText.textContent = `🌤️ ${SEASON_NAMES[currentSeason]}事件生效中`;
+                }
+            } else {
+                indicator.style.display = 'none';
+            }
+        }
+
+        // 检查季节变化
+        function checkSeasonChange() {
+            const dateDisplay = document.getElementById('currentDateDisplay');
+            if (!dateDisplay) return;
+            
+            const dateText = dateDisplay.textContent;
+            const monthMatch = dateText.match(/第\d+年(\d+)月/);
+            if (!monthMatch) return;
+            
+            const month = parseInt(monthMatch[1]);
+            const newSeason = getSeasonByMonth(month);
+            
+            if (newSeason !== currentSeason) {
+                triggerSeasonEvent(newSeason);
+            }
+        }
+
+        // 初始化游戏
+        async function initGame() {
+            console.log('正在初始化丝绸之路游戏...');
+            
+            // 初始化游戏状态
+            gameState = createGameState();
+            
+            // 初始化玩家管理器
+            initPlayerManager(gameState);
+            
+            // 初始化交易系统
+            initTradeSystem(gameState);
+            
+            // 初始化地图
+            await initMapAsync();
+            
+            // 初始化事件监听
+            initEventListeners();
+            
+            console.log('游戏初始化完成');
+            
+            // 添加欢迎日志
+            addLog('🎮 欢迎来到丝绸之路多人联机版！', 'system');
+            addLog('请先连接到服务器', 'system');
+            
+            // 页面加载完成后自动弹出联机大厅
+            setTimeout(() => {
+                openLobby();
+            }, 500);
+        }
+        
+        // 异步初始化地图
+        async function initMapAsync() {
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    initMap(gameState);
+                    initMapInteractions(gameState, addLog);
+                    resolve();
+                }, 100);
+            });
+        }
+        
+        // 初始化事件监听
+        function initEventListeners() {
+            // 窗口大小调整
+            window.addEventListener('resize', () => handleResize(gameState));
+            
+            // 交易菜单事件
+            const tradeDecreaseBtn = document.getElementById('tradeDecrease');
+            const tradeIncreaseBtn = document.getElementById('tradeIncrease');
+            const tradeQuantityInput = document.getElementById('tradeQuantityInput');
+            const tradeConfirmBtn = document.getElementById('tradeConfirmBtn');
+            
+            if (tradeDecreaseBtn) tradeDecreaseBtn.addEventListener('click', decreaseTradeQuantity);
+            if (tradeIncreaseBtn) tradeIncreaseBtn.addEventListener('click', increaseTradeQuantity);
+            if (tradeQuantityInput) tradeQuantityInput.addEventListener('input', updateTradePreview);
+            if (tradeConfirmBtn) tradeConfirmBtn.addEventListener('click', confirmTrade);
+        }
+        
+        // 生成随机玩家名称（改进版，避免重复）
+        function generateRandomPlayerName() {
+            const adjectives = ['快乐的', '勇敢的', '聪明的', '友好的', '热情的', '谨慎的', '机智的', '诚实的', 
+                               '神秘的', '富有的', '幸运的', '强大的', '敏捷的', '耐心的', '幽默的', '忠诚的'];
+            const nouns = ['商人', '旅行者', '探险家', '船长', '驼队', '领航员', '冒险家', '贸易商',
+                          '使者', '商贾', '旅人', '航海家', '驼商', '商贩', '行商', '商旅'];
+            
+            // 使用更随机的种子
+            const timestamp = Date.now();
+            const randomSeed = Math.sin(timestamp) * 10000;
+            const randomIndex1 = Math.floor(Math.abs(randomSeed - Math.floor(randomSeed)) * adjectives.length);
+            const randomIndex2 = Math.floor(Math.abs(Math.cos(timestamp) * 10000 - Math.floor(Math.cos(timestamp) * 10000)) * nouns.length);
+            const randomNum = Math.floor(Math.abs(Math.tan(timestamp) * 10000) % 1000);
+            
+            const adjective = adjectives[randomIndex1 % adjectives.length];
+            const noun = nouns[randomIndex2 % nouns.length];
+            
+            return `${adjective}${noun}${randomNum}`;
+        }
+
+        // 为显示区域生成随机名称
+        window.generateRandomNameForDisplay = function() {
+            const nameInput = document.getElementById('playerNameDisplay');
+            const randomName = generateRandomPlayerName();
+            nameInput.value = randomName;
+            
+            // 同步到创建房间表单的名称输入框
+            const createFormNameInput = document.getElementById('playerName');
+            if (createFormNameInput) {
+                createFormNameInput.value = randomName;
+            }
+            
+            addLog(`🎲 已生成随机名称: ${randomName}`, 'system');
+            
+            // 添加动画效果
+            const randomBtn = document.querySelector('.random-name-btn');
+            randomBtn.style.transform = 'scale(0.95)';
+            setTimeout(() => {
+                randomBtn.style.transform = 'scale(1)';
+            }, 150);
+        };
+
+        // 初始化玩家名称显示
+        function initPlayerNameDisplay() {
+            const nameInput = document.getElementById('playerNameDisplay');
+            const createRoomPlayerName = document.getElementById('createRoomPlayerName');
+            
+            if (!nameInput) return;
+            
+            // 检查是否已有保存的名称
+            const savedName = localStorage.getItem('silkRoadPlayerName');
+            let initialName;
+            
+            // 第一次连接，自动生成随机名称
+            initialName = generateRandomPlayerName();
+            localStorage.setItem('silkRoadPlayerName', initialName);
+            addLog(`🎲 已自动生成随机名称: ${initialName}`, 'system');
+            
+            // 设置名称
+            nameInput.value = initialName;
+            if (createRoomPlayerName) {
+                createRoomPlayerName.textContent = initialName;
+            }
+            
+            // 添加输入框事件监听
+            nameInput.addEventListener('focus', function() {
+                this.style.borderColor = '#4a90e2';
+                this.style.boxShadow = '0 0 0 2px rgba(74, 144, 226, 0.2)';
+                this.style.backgroundColor = 'rgba(255, 255, 255, 0.08)';
+            });
+            
+            nameInput.addEventListener('blur', function() {
+                this.style.borderColor = 'rgba(255, 255, 255, 0.2)';
+                this.style.boxShadow = 'none';
+                this.style.backgroundColor = 'rgba(255, 255, 255, 0.05)';
+                
+                // 保存名称
+                const newName = this.value.trim();
+                if (newName) {
+                    localStorage.setItem('silkRoadPlayerName', newName);
+                    
+                    // 同步到创建房间显示
+                    if (createRoomPlayerName) {
+                        createRoomPlayerName.textContent = newName;
+                    }
+                    
+                    addLog(`📝 名称已更新: ${newName}`, 'system');
+                } else {
+                    // 如果名称为空，恢复之前的名称
+                    const savedName = localStorage.getItem('silkRoadPlayerName') || generateRandomPlayerName();
+                    this.value = savedName;
+                    if (createRoomPlayerName) {
+                        createRoomPlayerName.textContent = savedName;
+                    }
+                    addLog(`⚠️ 名称不能为空，已恢复为: ${savedName}`, 'system');
+                }
+            });
+            
+            // 添加回车键保存
+            nameInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    this.blur();
+                }
+            });
+        }
+
+        // 获取当前玩家名称
+        function getCurrentPlayerName() {
+            const nameInput = document.getElementById('playerNameDisplay');
+            return nameInput ? nameInput.value.trim() : '玩家';
+        }
+
+        // 获取服务器地址（从当前页面URL推断）
+        function getServerUrl() {
+            const protocol = window.location.protocol;
+            const host = window.location.host;
+            return `${protocol}//${host}`;
+        }
+
+        // 打开联机大厅弹窗
+        window.openLobby = async function() {
+            const overlay = document.getElementById('lobbyOverlay');
+            overlay.style.display = 'flex';
+            
+            // 初始化玩家名称显示
+            initPlayerNameDisplay();
+            
+            // 自动连接
+            await autoConnect();
+        };
+
+        // 关闭联机大厅弹窗
+        window.closeLobby = function() {
+            const overlay = document.getElementById('lobbyOverlay');
+            overlay.style.display = 'none';
+            
+            // 如果已连接，断开连接
+            if (multiplayerAdapter) {
+                multiplayerAdapter.disconnect();
+                multiplayerAdapter = null;
+            }
+        };
+
+        // 自动连接到服务器
+        async function autoConnect() {
+            const connectionStatus = document.getElementById('connectionStatus');
+            
+            if (!connectionStatus) {
+                console.error('connectionStatus 元素不存在');
+                return;
+            }
+            
+            // 更新连接状态UI
+            connectionStatus.className = 'connection-status connecting';
+            connectionStatus.innerHTML = `
+                <div class="status-icon">🔄</div>
+                <div class="status-text">正在连接到服务器...</div>
+            `;
+            
+            try {
+                const serverUrl = getServerUrl();
+                
+                // 创建联机适配器
+                multiplayerAdapter = new MultiplayerAdapter(gameState);
+                
+                // 设置联机事件监听
+                setupMultiplayerEvents();
+                
+                // 连接到服务器
+                const connected = await multiplayerAdapter.connect(serverUrl);
+                
+                if (connected) {
+                    // 更新连接状态为已连接
+                    connectionStatus.className = 'connection-status connected';
+                    connectionStatus.innerHTML = `
+                        <div class="status-icon">✅</div>
+                        <div class="status-text">已连接到服务器: ${serverUrl}</div>
+                    `;
+                    
+                    addLog(`✅ 已连接到服务器: ${serverUrl}`, 'system');
+                    
+                    // 获取房间列表
+                    refreshRoomList();
+                    
+                    // 启动自动刷新
+                    startAutoRefresh();
+                } else {
+                    // 更新连接状态为错误
+                    connectionStatus.className = 'connection-status error';
+                    connectionStatus.innerHTML = `
+                        <div class="status-icon">❌</div>
+                        <div class="status-text">连接失败</div>
+                    `;
+                    addLog(`❌ 连接失败`, 'error');
+                }
+            } catch (error) {
+                console.error('连接错误:', error);
+                // 更新连接状态为错误
+                connectionStatus.className = 'connection-status error';
+                connectionStatus.innerHTML = `
+                    <div class="status-icon">❌</div>
+                    <div class="status-text">连接失败: ${error.message || '未知错误'}</div>
+                `;
+                addLog(`❌ 连接失败: ${error.message || '未知错误'}`, 'error');
+            }
+        }
+        
+        // 标签页切换
+        window.switchTab = function(tabName) {
+            // 更新标签页按钮状态
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            
+            // 激活选中的标签页
+            document.querySelector(`.tab-button[onclick*="${tabName}"]`).classList.add('active');
+            document.getElementById(`${tabName}Tab`).classList.add('active');
+        };
+        
+        // 设置玩家人数
+        window.setPlayerCount = function(count) {
+            document.querySelectorAll('.player-count-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+        };
+        
+        // 设置房间可见性
+        window.setVisibility = function(visibility) {
+            document.querySelectorAll('.visibility-option').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+        };
+
+        // 生成随机名称按钮点击事件
+        window.generateRandomName = function() {
+            const nameInput = document.getElementById('playerName');
+            const randomName = generateRandomPlayerName();
+            nameInput.value = randomName;
+            addLog(`🎲 已生成随机名称: ${randomName}`, 'system');
+        };
+        
+        
+        // 显示房间列表（优化版）
+        function displayRoomList(rooms) {
+            const container = document.getElementById('availableRooms');
+            container.innerHTML = '';
+            
+            if (!rooms || rooms.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-rooms">
+                        <div class="empty-rooms-icon">🏠</div>
+                        <div>暂无可用房间</div>
+                        <div style="font-size: 0.8rem; margin-top: 5px; color: #666;">创建房间或等待其他玩家创建</div>
+                    </div>
+                `;
+                return;
+            }
+            
+            rooms.forEach(room => {
+                const roomCard = document.createElement('div');
+                roomCard.className = 'room-card';
+                roomCard.innerHTML = `
+                    <div class="room-card-header">
+                        <div class="room-card-title">房间: ${room.id}</div>
+                        <div style="color: #888; font-size: 0.85rem;">${room.hasPassword ? '🔒' : '🔓'}</div>
+                    </div>
+                    <div class="room-card-info">
+                        ${room.playerCount}/${room.maxPlayers} 人
+                    </div>
+                    <div class="room-card-actions">
+                        <button class="button small" onclick="joinRoomById('${room.id}')">加入</button>
+                    </div>
+                `;
+                container.appendChild(roomCard);
+            });
+        }
+        
+        // 通过ID加入房间（优化版）- 重复定义，已删除
+        
+        // 创建房间（优化版）
+        window.createRoom = function() {
+            const playerName = getCurrentPlayerName() || '玩家';
+            
+            // 获取选中的玩家人数
+            const playerCountBtn = document.querySelector('.player-count-button.active');
+            let maxPlayers = 4;
+            if (playerCountBtn) {
+                const btnText = playerCountBtn.textContent;
+                if (btnText.includes('2')) maxPlayers = 2;
+                else if (btnText.includes('3')) maxPlayers = 3;
+                else if (btnText.includes('4')) maxPlayers = 4;
+            }
+            
+            // 获取选中的房间类型
+            const visibilityBtn = document.querySelector('.visibility-option.active');
+            const visibility = visibilityBtn ? visibilityBtn.textContent.includes('公开') ? 'public' : 'private' : 'public';
+            
+            if (!multiplayerAdapter) {
+                addLog('请先连接到服务器', 'error');
+                return;
+            }
+            
+            // 私密房间自动生成密码
+            const password = visibility === 'private' ? Math.random().toString(36).substring(2, 8).toUpperCase() : null;
+            
+            multiplayerAdapter.createRoom(playerName, {
+                maxPlayers: maxPlayers,
+                password: password
+            });
+            
+            if (password) {
+                addLog(`🔒 私密房间已创建，密码: ${password}`, 'system');
+            }
+            
+            addLog(`创建 ${maxPlayers} 人房间`, 'system');
+        };
+        
+        // 加入房间（优化版）
+        window.joinRoom = function() {
+            const roomId = document.getElementById('roomId').value;
+            const playerName = getCurrentPlayerName() || '玩家';
+            const password = document.getElementById('roomPassword').value || null;
+            
+            console.log('joinRoom called:', { roomId, playerName, password });
+            
+            if (!roomId) {
+                addLog('请输入房间号', 'error');
+                return;
+            }
+            
+            if (!multiplayerAdapter) {
+                addLog('请先连接到服务器', 'error');
+                return;
+            }
+            
+            addLog(`尝试加入房间: ${roomId}`, 'system');
+            multiplayerAdapter.joinRoom(roomId, playerName, password);
+        };
+        
+        // 自动刷新房间列表
+        let autoRefreshInterval = null;
+        
+        function startAutoRefresh() {
+            // 清除现有的定时器
+            if (autoRefreshInterval) {
+                clearInterval(autoRefreshInterval);
+            }
+            
+            // 每5秒自动刷新一次
+            autoRefreshInterval = setInterval(() => {
+                if (multiplayerAdapter && !document.getElementById('roomInfo').style.display !== 'none') {
+                    multiplayerAdapter.getRoomList();
+                }
+            }, 5000);
+        }
+        
+        function stopAutoRefresh() {
+            if (autoRefreshInterval) {
+                clearInterval(autoRefreshInterval);
+                autoRefreshInterval = null;
+            }
+        }
+        
+        // 离开房间时停止自动刷新
+        window.leaveRoom = function() {
+            if (multiplayerAdapter) {
+                // 发送离开房间请求，而不是断开整个连接
+                multiplayerAdapter.leaveRoom();
+            }
+            
+            // 隐藏房间信息，显示大厅内容
+            const roomInfo = document.getElementById('roomInfo');
+            if (roomInfo) {
+                roomInfo.style.display = 'none';
+            }
+            
+            // 切换到房间列表标签页
+            switchTab('rooms');
+            
+            // 刷新房间列表
+            setTimeout(() => {
+                if (multiplayerAdapter) {
+                    multiplayerAdapter.getRoomList();
+                }
+            }, 500);
+            
+            stopAutoRefresh();
+            
+            addLog('已离开房间', 'system');
+        };
+        
+        // 关闭联机大厅时停止自动刷新
+        window.closeLobby = function() {
+            const overlay = document.getElementById('lobbyOverlay');
+            overlay.style.display = 'none';
+            
+            // 如果已连接，断开连接
+            if (multiplayerAdapter) {
+                multiplayerAdapter.disconnect();
+                multiplayerAdapter = null;
+            }
+            
+            stopAutoRefresh();
+        };
+        
+        // 设置联机事件监听
+        function setupMultiplayerEvents() {
+            if (!multiplayerAdapter) return;
+            
+            console.log('🔧 设置联机事件监听...');
+            
+            // 房间创建/加入
+            multiplayerAdapter.on('room:created', (data) => {
+                console.log('📡 收到 room:created 事件:', data);
+                handleRoomCreated(data);
+            });
+            
+            multiplayerAdapter.on('room:joined', (data) => {
+                console.log('📡 收到 room:joined 事件:', data);
+                handleRoomJoined(data);
+            });
+            
+            multiplayerAdapter.on('room:players', (data) => {
+                console.log('📡 收到 room:players 事件:', data);
+                handlePlayersUpdate(data);
+            });
+            
+            // 房间列表更新
+            multiplayerAdapter.on('room:list', (data) => {
+                console.log('📡 收到 room:list 事件:', data);
+                displayRoomList(data.rooms);
+                addLog(`📝 房间列表已更新`, 'system');
+            });
+            
+            // 自动开始倒计时
+            multiplayerAdapter.on('room:autoStart', (data) => {
+                console.log('📡 收到 room:autoStart 事件:', data);
+                handleAutoStart(data);
+            });
+            
+            // 游戏事件
+            multiplayerAdapter.on('game:started', (data) => {
+                console.log('📡 收到 game:started 事件:', data);
+                handleGameStarted(data);
+            });
+            
+            multiplayerAdapter.on('game:action:result', (data) => {
+                console.log('📡 收到 game:action:result 事件:', data);
+                handleActionResult(data);
+            });
+            
+            multiplayerAdapter.on('game:player:moved', (data) => {
+                console.log('📡 收到 game:player:moved 事件:', data);
+                handlePlayerMoved(data);
+            });
+            
+            multiplayerAdapter.on('game:turn:changed', (data) => {
+                console.log('📡 收到 game:turn:changed 事件:', data);
+                handleTurnChanged(data);
+            });
+            
+            multiplayerAdapter.on('game:error', (data) => {
+                console.log('📡 收到 game:error 事件:', data);
+                addLog(`❌ 游戏错误: ${data.message}`, 'error');
+            });
+            
+            // 网络事件
+            multiplayerAdapter.on('network:error', (data) => {
+                console.log('📡 收到 network:error 事件:', data);
+                addLog(`❌ 网络错误: ${data.error?.message || '未知错误'}`, 'error');
+            });
+            
+            // 房间错误事件
+            multiplayerAdapter.on('room:error', (data) => {
+                console.log('📡 收到 room:error 事件:', data);
+                addLog(`❌ 房间错误: ${data.message || '未知错误'}`, 'error');
+            });
+            
+            console.log('✅ 联机事件监听设置完成');
+        }
+        
+        // 处理自动开始倒计时
+        function handleAutoStart(data) {
+            console.log('🔔 handleAutoStart 事件触发:', data);
+            const countdown = data.countdown || 5;
+            const message = data.message || '所有玩家已准备，5秒后自动开始游戏';
+            
+            console.log(`⏰ 倒计时开始: ${countdown}秒, 消息: ${message}`);
+            addLog(`⏰ ${message}`, 'system');
+            
+            // 显示倒计时弹窗
+            showCountdownOverlay(countdown);
+            
+            // 显示倒计时日志
+            let remaining = countdown;
+            const countdownInterval = setInterval(() => {
+                if (remaining > 0) {
+                    console.log(`⏰ 倒计时: ${remaining}秒`);
+                    addLog(`⏰ ${remaining}秒后自动开始游戏...`, 'system');
+                    remaining--;
+                } else {
+                    clearInterval(countdownInterval);
+                    console.log('🎮 倒计时结束，游戏即将开始！');
+                    addLog(`🎮 游戏即将开始！`, 'system');
+                    
+                    // 倒计时结束后关闭倒计时弹窗
+                    hideCountdownOverlay();
+                    
+                    // 倒计时结束后自动开始游戏
+                    setTimeout(() => {
+                        console.log('🚀 自动调用 startGame()');
+                        if (multiplayerAdapter) {
+                            multiplayerAdapter.startGame({
+                                maxTurns: 50,
+                                winCondition: 'richest'
+                            });
+                        } else {
+                            console.error('❌ multiplayerAdapter 不存在');
+                        }
+                    }, 500);
+                }
+            }, 1000);
+        }
+        
+        // 显示倒计时弹窗
+        function showCountdownOverlay(countdown) {
+            // 创建倒计时弹窗
+            let countdownOverlay = document.getElementById('countdownOverlay');
+            if (!countdownOverlay) {
+                countdownOverlay = document.createElement('div');
+                countdownOverlay.id = 'countdownOverlay';
+                countdownOverlay.style.cssText = `
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    background: rgba(0, 0, 0, 0.85);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    z-index: 2000;
+                    font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+                `;
+                
+                const countdownContent = document.createElement('div');
+                countdownContent.style.cssText = `
+                    text-align: center;
+                    color: white;
+                    padding: 40px;
+                    background: rgba(30, 30, 46, 0.95);
+                    border-radius: 20px;
+                    border: 3px solid #4a90e2;
+                    box-shadow: 0 0 40px rgba(74, 144, 226, 0.5);
+                    min-width: 300px;
+                `;
+                
+                const title = document.createElement('h2');
+                title.style.cssText = `
+                    color: #FFD700;
+                    font-size: 2rem;
+                    margin-bottom: 20px;
+                `;
+                title.textContent = '游戏即将开始';
+                
+                const countdownDisplay = document.createElement('div');
+                countdownDisplay.id = 'countdownDisplay';
+                countdownDisplay.style.cssText = `
+                    font-size: 4rem;
+                    font-weight: bold;
+                    color: #4a90e2;
+                    margin: 20px 0;
+                    text-shadow: 0 0 20px rgba(74, 144, 226, 0.8);
+                `;
+                countdownDisplay.textContent = countdown;
+                
+                const message = document.createElement('div');
+                message.style.cssText = `
+                    color: #ccc;
+                    font-size: 1.2rem;
+                    margin-top: 20px;
+                `;
+                message.textContent = '请准备进入游戏...';
+                
+                countdownContent.appendChild(title);
+                countdownContent.appendChild(countdownDisplay);
+                countdownContent.appendChild(message);
+                countdownOverlay.appendChild(countdownContent);
+                document.body.appendChild(countdownOverlay);
+            } else {
+                countdownOverlay.style.display = 'flex';
+                document.getElementById('countdownDisplay').textContent = countdown;
+            }
+            
+            // 更新倒计时显示
+            let remaining = countdown;
+            const countdownUpdateInterval = setInterval(() => {
+                remaining--;
+                const display = document.getElementById('countdownDisplay');
+                if (display) {
+                    display.textContent = remaining;
+                    
+                    // 添加动画效果
+                    display.style.transform = 'scale(1.2)';
+                    setTimeout(() => {
+                        display.style.transform = 'scale(1)';
+                    }, 200);
+                }
+                
+                if (remaining <= 0) {
+                    clearInterval(countdownUpdateInterval);
+                }
+            }, 1000);
+        }
+        
+        // 隐藏倒计时弹窗
+        function hideCountdownOverlay() {
+            const countdownOverlay = document.getElementById('countdownOverlay');
+            if (countdownOverlay) {
+                countdownOverlay.style.display = 'none';
+            }
+        }
+        
+        // 刷新房间列表（优化版，已在上方定义）
+        window.refreshRoomList = function() {
+            if (!multiplayerAdapter) {
+                addLog('请先连接到服务器', 'error');
+                return;
+            }
+            
+            const refreshBtn = document.getElementById('refreshBtn');
+            const refreshText = document.getElementById('refreshText');
+            const refreshSpinner = document.getElementById('refreshSpinner');
+            
+            // 显示加载动画
+            refreshBtn.classList.add('refreshing');
+            refreshText.style.display = 'none';
+            refreshSpinner.style.display = 'inline-block';
+            
+            // 发送请求
+            multiplayerAdapter.getRoomList();
+            addLog('正在刷新房间列表...', 'system');
+            
+            // 3秒后恢复按钮状态
+            setTimeout(() => {
+                refreshBtn.classList.remove('refreshing');
+                refreshText.style.display = 'inline';
+                refreshSpinner.style.display = 'none';
+            }, 3000);
+        };
+        
+        // 通过ID加入房间
+        window.joinRoomById = function(roomId) {
+            const playerName = getCurrentPlayerName() || '玩家';
+            if (multiplayerAdapter) {
+                multiplayerAdapter.joinRoom(roomId, playerName, null);
+            }
+        };
+        
+        // 房间创建成功
+        function handleRoomCreated(data) {
+            // 隐藏标签页，显示房间信息
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            const roomInfo = document.getElementById('roomInfo');
+            if (roomInfo) roomInfo.style.display = 'block';
+            
+            const roomCodeDisplay = document.getElementById('roomCodeDisplay');
+            const roomNameDisplay = document.getElementById('roomNameDisplay');
+            
+            if (roomCodeDisplay) roomCodeDisplay.textContent = `房间: ${data.roomId}`;
+            if (roomNameDisplay) roomNameDisplay.textContent = data.roomId;
+            
+            addLog(`✅ 房间创建成功: ${data.roomId}`, 'system');
+            addLog('等待其他玩家加入...', 'system');
+        }
+        
+        // 加入房间成功
+        function handleRoomJoined(data) {
+            // 隐藏标签页，显示房间信息
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            const roomInfo = document.getElementById('roomInfo');
+            if (roomInfo) roomInfo.style.display = 'block';
+            
+            const roomCodeDisplay = document.getElementById('roomCodeDisplay');
+            const roomNameDisplay = document.getElementById('roomNameDisplay');
+            
+            if (roomCodeDisplay) roomCodeDisplay.textContent = `房间: ${data.roomId}`;
+            if (roomNameDisplay) roomNameDisplay.textContent = data.roomId;
+            
+            // 更新玩家列表
+            updatePlayerList(data.players);
+            
+            addLog(`✅ 加入房间成功: ${data.roomId}`, 'system');
+            
+            // 显示/隐藏开始游戏按钮
+            updateStartGameButton(data.isHost);
+        }
+        
+        // 更新玩家列表
+        function updatePlayerList(players) {
+            const playerList = document.getElementById('playerList');
+            playerList.innerHTML = '';
+            
+            players.forEach(player => {
+                const playerItem = document.createElement('div');
+                playerItem.className = 'player-item';
+                if (player.isHost) playerItem.classList.add('host');
+                if (player.isReady) playerItem.classList.add('ready');
+                
+                playerItem.innerHTML = `
+                    <span>${player.name}</span>
+                    <span>${player.isHost ? '👑' : ''} ${player.isReady ? '✅' : '❌'}</span>
+                `;
+                
+                playerList.appendChild(playerItem);
+            });
+            
+            // 更新在线玩家显示
+            const onlinePlayersDisplay = document.getElementById('onlinePlayersDisplay');
+            if (onlinePlayersDisplay) {
+                onlinePlayersDisplay.textContent = `${players.length}/4`;
+            }
+        }
+        
+        // 玩家列表更新
+        function handlePlayersUpdate(data) {
+            updatePlayerList(data.players);
+        }
+        
+        // 切换准备状态
+        window.toggleReady = function() {
+            if (!multiplayerAdapter) return;
+            
+            const readyBtn = document.getElementById('readyBtn');
+            const currentButtonText = readyBtn.textContent.trim();
+            
+            // 如果按钮显示"准备"，表示用户未准备，点击后应该发送true表示准备
+            // 如果按钮显示"取消准备"，表示用户已准备，点击后应该发送false表示取消准备
+            const newReadyState = currentButtonText === '准备'; // true = 准备, false = 取消准备
+            
+            console.log('toggleReady: 发送准备状态到服务器', { 
+                currentButton: currentButtonText, 
+                newReadyState,
+                meaning: newReadyState ? '准备' : '取消准备'
+            });
+            
+            addLog(`${newReadyState ? '✅ 已准备' : '❌ 取消准备'}`, 'system');
+            multiplayerAdapter.toggleReady?.(newReadyState);
+            readyBtn.textContent = newReadyState ? '取消准备' : '准备';
+        };
+        
+        // 更新开始游戏按钮
+        function updateStartGameButton(isHost) {
+            const startGameBtnContainer = document.getElementById('startGameBtnContainer');
+            if (startGameBtnContainer) {
+                startGameBtnContainer.style.display = isHost ? 'block' : 'none';
+            }
+        }
+        
+        // 开始联机游戏
+        window.startMultiplayerGame = function() {
+            if (!multiplayerAdapter) return;
+            
+            multiplayerAdapter.startGame({
+                maxTurns: 50,
+                winCondition: 'richest'
+            });
+        };
+        
+        // 游戏开始
+        function handleGameStarted(data) {
+            isMultiplayerMode = true;
+            isInGame = true;
+            
+            // 同步游戏状态
+            gameState.players = data.gameState.players;
+            gameState.currentPlayerIndex = data.gameState.currentPlayerIndex;
+            gameState.turn = data.gameState.turn;
+            
+            // 关闭联机大厅弹窗
+            const lobbyOverlay = document.getElementById('lobbyOverlay');
+            if (lobbyOverlay) {
+                lobbyOverlay.style.display = 'none';
+            }
+            
+            // 显示游戏界面
+            document.getElementById('gameStatePanel').style.display = 'block';
+            document.getElementById('playerPanel').style.display = 'flex';
+            
+            // 更新游戏模式显示
+            document.getElementById('gameModeDisplay').textContent = '多人联机';
+            
+            // 初始化玩家信息显示
+            updatePlayerInfoDisplay(gameState);
+            
+            // 渲染地图
+            renderMap(gameState);
+            renderGridMarkers(gameState);
+            
+            // 更新UI
+            updateUI();
+            updateMarketDisplay();
+            updateCargoHoldDisplay();
+            
+            addLog('🎮 游戏开始！', 'system');
+            addLog(`当前玩家：${getCurrentPlayer(gameState)?.name || '-'}`, 'system');
+        }
+        
+        // 处理动作结果
+        function handleActionResult(data) {
+            const playerIndex = gameState.players.findIndex(p => p.id === data.playerId);
+            if (playerIndex !== -1 && data.playerState) {
+                Object.assign(gameState.players[playerIndex], data.playerState);
+            }
+            
+            updateUI();
+            renderMap(gameState);
+        }
+        
+        // 处理玩家移动
+        function handlePlayerMoved(data) {
+            const playerIndex = gameState.players.findIndex(p => p.id === data.playerId);
+            if (playerIndex !== -1) {
+                gameState.players[playerIndex].position = data.position;
+                gameState.players[playerIndex].positionType = data.positionType;
+            }
+            
+            renderMap(gameState);
+        }
+        
+        // 处理回合切换
+        function handleTurnChanged(data) {
+            gameState.currentPlayerIndex = data.currentPlayerIndex;
+            gameState.turn = data.turn;
+            
+            updatePlayerInfoDisplay(gameState);
+            updateUI();
+            
+            addLog(`🔄 轮到 ${data.nextPlayerName} 的回合`, 'system');
+        }
+        
+        // 投骰子
+        window.rollDice = function() {
+            if (isMultiplayerMode && multiplayerAdapter) {
+                // 检查是否是当前玩家的回合
+                if (!multiplayerAdapter.isMyTurn()) {
+                    addLog('不是你的回合', 'error');
+                    return;
+                }
+                multiplayerAdapter.rollDice();
+                return;
+            }
+            
+            // 原有的单机逻辑...
+            const currentPlayer = getCurrentPlayer(gameState);
+            if (!currentPlayer) {
+                addLog('当前没有活动玩家', 'error');
+                return;
+            }
+            
+            // 检查本回合是否已经投过骰子
+            if (currentPlayer.hasRolledDiceThisTurn) {
+                addLog('本回合已经投过骰子了', 'error');
+                return;
+            }
+            
+            const diceElement = document.getElementById('diceElement');
+            
+            if (diceElement.classList.contains('rolling')) return;
+            
+            diceElement.classList.add('rolling');
+            diceElement.textContent = '骰子';
+            
+            setTimeout(() => {
+                const diceFaces = ['事件', '2', '2', '3', '4', '5'];
+                const randomIndex = Math.floor(Math.random() * diceFaces.length);
+                const result = diceFaces[randomIndex];
+                
+                diceElement.classList.remove('rolling');
+                diceElement.textContent = result;
+                
+                if (result === '事件') {
+                    diceElement.classList.add('event');
+                    triggerRandomEvent();
+                } else {
+                    diceElement.classList.remove('event');
+                    const actionPoints = parseInt(result);
+                    currentPlayer.actionPoints = actionPoints;
+                    currentPlayer.maxActionPoints = actionPoints;
+                    
+                    addLog(`🎲 投出: ${result} - 获得 ${actionPoints} 点行动力`, 'system');
+                    addLog(`💪 本回合可以移动 ${actionPoints} 格`, 'system');
+                }
+                
+                currentPlayer.hasRolledDiceThisTurn = true;
+                gameState.currentPlayerIndex = getCurrentPlayerIndex(gameState);
+                
+                updateUI();
+                renderMap(gameState);
+                
+                autoSwitchModeIfNeeded();
+            }, 1000);
+        };
+        
+        // 触发随机事件
+        function triggerRandomEvent() {
+            const events = [
+                { type: 'trade', title: '商队相遇', description: '遇到友好商队愿意交易', effect: '所有货物价格+1' },
+                { type: 'trade', title: '市场波动', description: '市场出现波动', effect: '随机货物价格变化' },
+                { type: 'camel', title: '骆驼商队', description: '友好的游牧部落愿意交易', effect: '获得5两银子' },
+                { type: 'camel', title: '沙漠风暴', description: '沙漠风暴打乱行程', effect: '损失1行动力' },
+                { type: 'camel', title: '绿洲发现', description: '发现富饶绿洲', effect: '恢复1行动力' },
+                { type: 'ship', title: '海盗袭击', description: '遭遇海盗袭击', effect: '损失10两银子' },
+                { type: 'ship', title: '顺风航行', description: '顺风加快航行', effect: '额外获得1行动力' },
+                { type: 'trade', title: '税收优惠', description: '当地官员给予税收优惠', effect: '下次交易免税' },
+            ];
+            
+            const randomEventIndex = Math.floor(Math.random() * events.length);
+            const event = events[randomEventIndex];
+            
+            addLog(`🎲 投出: 事件 - ${event.title}`, 'event');
+            addLog(`📖 ${event.description}`, 'event');
+            addLog(`⚡ 效果: ${event.effect}`, 'event');
+            
+            showEventDialog(event.title, event.description, event.effect);
+        }
+        
+        // 显示事件对话框
+        function showEventDialog(title, description, effect) {
+            const overlay = document.getElementById('eventDialogOverlay');
+            const titleEl = document.getElementById('eventDialogTitle');
+            const descEl = document.getElementById('eventDialogDescription');
+            const effectEl = document.getElementById('eventDialogEffect');
+            
+            if (titleEl) titleEl.textContent = title;
+            if (descEl) descEl.textContent = description;
+            if (effectEl) effectEl.textContent = `效果: ${effect}`;
+            
+            overlay.style.display = 'flex';
+        }
+        
+        // 关闭事件对话框
+        window.closeEventDialog = function() {
+            const overlay = document.getElementById('eventDialogOverlay');
+            if (overlay) overlay.style.display = 'none';
+        };
+        
+        // 结束回合
+        window.endTurn = function() {
+            if (isMultiplayerMode && multiplayerAdapter) {
+                if (!multiplayerAdapter.isMyTurn()) {
+                    addLog('不是你的回合', 'error');
+                    return;
+                }
+                
+                const currentPlayer = multiplayerAdapter.getLocalPlayer();
+                if (currentPlayer && currentPlayer.actionPoints > 0) {
+                    if (!confirm(`还有 ${currentPlayer.actionPoints} 点行动力未使用，确定结束回合吗？`)) {
+                        return;
+                    }
+                }
+                
+                multiplayerAdapter.endTurn();
+                return;
+            }
+            
+            // 原有的单机逻辑...
+            const currentPlayer = getCurrentPlayer(gameState);
+            if (!currentPlayer) return;
+            
+            if (currentPlayer.actionPoints > 0) {
+                addLog(`⚠️ 还有 ${currentPlayer.actionPoints} 点行动力未使用`, 'system');
+                if (!confirm(`还有 ${currentPlayer.actionPoints} 点行动力未使用，确定结束回合吗？`)) {
+                    return;
+                }
+            }
+            
+            const newPlayer = switchToNextPlayer(gameState);
+            gameState.currentPlayerIndex = getCurrentPlayerIndex(gameState);
+            
+            updatePlayerInfoDisplay(gameState);
+            
+            const diceElement = document.getElementById('diceElement');
+            if (diceElement) {
+                diceElement.textContent = '点击开始';
+                diceElement.classList.remove('event');
+            }
+            
+            renderMap(gameState);
+            updateUI();
+            checkSeasonChange();
+            
+            addLog(`🔄 切换到 ${newPlayer?.name || '-'} 的回合`, 'system');
+        };
+        
+        // 切换形态
+        window.toggleMode = function() {
+            if (isMultiplayerMode && multiplayerAdapter) {
+                if (!multiplayerAdapter.isMyTurn()) {
+                    addLog('不是你的回合', 'error');
+                    return;
+                }
+                multiplayerAdapter.toggleMode();
+                return;
+            }
+            
+            // 原有的单机逻辑...
+            const currentPlayer = getCurrentPlayer(gameState);
+            if (!currentPlayer) return;
+            
+            const currentCity = getCityById(currentPlayer.position, gameState);
+            if (!currentCity || currentPlayer.positionType !== 'city') {
+                addLog('只有在港口城市才能切换形态', 'error');
+                return;
+            }
+            
+            if (currentCity.type !== 'port') {
+                addLog('只有在港口城市才能切换形态', 'error');
+                return;
+            }
+            
+            currentPlayer.mode = currentPlayer.mode === 'camel' ? 'ship' : 'camel';
+            addLog(`已切换为 ${currentPlayer.mode === 'camel' ? '骆驼形态' : '帆船形态'}`, 'system');
+            
+            updateUI();
+            renderMap(gameState);
+        };
+        
+        // 自动切换模式检查
+        function autoSwitchModeIfNeeded() {
+            const currentPlayer = getCurrentPlayer(gameState);
+            if (!currentPlayer || currentPlayer.positionType !== 'city') return;
+            
+            const cityId = currentPlayer.position;
+            const city = getCityById(cityId, gameState);
+            if (!city) return;
+            
+            if (city.type === 'port' && currentPlayer.mode === 'camel') {
+                currentPlayer.mode = 'ship';
+                addLog(`⚠️ ${city.name} 是港口，已自动切换到帆船形态`, 'system');
+                updateUI();
+                renderMap(gameState);
+            }
+        }
+        
+        // 更新UI
+        function updateUI() {
+            const currentPlayer = getCurrentPlayer(gameState);
+            if (!currentPlayer) return;
+            
+            const modeInfo = document.getElementById('modeInfo');
+            if (modeInfo) {
+                modeInfo.textContent = currentPlayer.mode === 'ship' ? ' 🚢 ' : ' 🐫 ';
+            }
+            
+            const toggleModeBtn = document.getElementById('toggleModeBtn');
+            if (toggleModeBtn) {
+                const city = getCityById(currentPlayer.position, gameState);
+                const allowed = city && currentPlayer.positionType === 'city' && city.type === 'port';
+                toggleModeBtn.disabled = !allowed;
+                toggleModeBtn.textContent = currentPlayer.mode === 'camel' ? '上船' : '上岸';
+                if (allowed) {
+                    toggleModeBtn.classList.remove('disabled');
+                } else {
+                    toggleModeBtn.classList.add('disabled');
+                }
+            }
+            
+            const cargoSilverDisplay = document.getElementById('cargoSilverDisplay');
+            if (cargoSilverDisplay) {
+                cargoSilverDisplay.textContent = `白银: ${currentPlayer.silver} 两`;
+            }
+            
+            updateDateDisplay();
+            updateMarketDisplay();
+            updateCargoHoldDisplay();
+        }
+        
+        // 更新日期显示
+        function updateDateDisplay() {
+            const dateDisplay = document.getElementById('currentDateDisplay');
+            if (dateDisplay) {
+                const playerManagerState = getPlayerManagerState(gameState);
+                const totalTurns = playerManagerState ? playerManagerState.totalTurns : 1;
+                const months = totalTurns + 1;
+                const years = Math.floor(months / 12) + 1;
+                const month = months % 12 || 12;
+                dateDisplay.textContent = `第${years}年${month}月`;
+            }
+        }
+        
+        // 更新市场显示
+        function updateMarketDisplay() {
+            const currentPlayer = getCurrentPlayer(gameState);
+            if (!currentPlayer) return;
+            
+            const city = getCityById(currentPlayer.position, gameState);
+            const marketGrid = document.getElementById('marketGrid');
+            const marketHeader = document.getElementById('marketHeader');
+            
+            marketGrid.innerHTML = '';
+            
+            if (city && currentPlayer.positionType === 'city') {
+                marketHeader.textContent = `当前城市: ${city.name} （行情）`;
+                
+                const marketRates = getMarketRates(city, gameState) || {};
+                const goodsToDisplay = Object.keys(marketRates).slice(0, 4);
+                
+                goodsToDisplay.forEach(goodId => {
+                    let emoji, name;
+                    if (goodId === 'silver') {
+                        emoji = '⚪';
+                        name = '白银';
+                    } else {
+                        const cargoType = cargoTypes.find(c => c.id === goodId);
+                        emoji = cargoType ? cargoType.emoji : '📦';
+                        name = cargoType ? cargoType.name : goodId;
+                    }
+                    
+                    const rate = marketRates[goodId];
+                    
+                    const card = document.createElement('div');
+                    card.className = 'market-card';
+                    card.innerHTML = `<div class="item-name">${emoji} ${name}</div><div class="rate">兑率: ${rate}</div>`;
+                    card.onclick = () => { showTradeMenu(goodId); };
+                    
+                    marketGrid.appendChild(card);
+                });
+                
+                while (marketGrid.children.length < 4) {
+                    const emptyCard = document.createElement('div');
+                    emptyCard.className = 'market-card';
+                    emptyCard.innerHTML = `<div class="item-name">📦 无行情</div><div class="rate">兑率: -</div>`;
+                    emptyCard.style.opacity = '0.5';
+                    marketGrid.appendChild(emptyCard);
+                }
+            } else {
+                marketHeader.textContent = '当前不在城市，无法获取行情';
+                
+                for (let i = 0; i < 4; i++) {
+                    const emptyCard = document.createElement('div');
+                    emptyCard.className = 'market-card';
+                    emptyCard.innerHTML = `<div class="item-name">📦 无行情</div><div class="rate">兑率: -</div>`;
+                    emptyCard.style.opacity = '0.5';
+                    marketGrid.appendChild(emptyCard);
+                }
+            }
+        }
+        
+        // 更新货舱显示
+        function updateCargoHoldDisplay() {
+            const cargoHoldList = document.getElementById('cargoHoldList');
+            const currentPlayer = getCurrentPlayer(gameState);
+            
+            if (!cargoHoldList || !currentPlayer) return;
+            
+            cargoHoldList.innerHTML = '';
+            
+            const cargoStats = {};
+            currentPlayer.cargo.forEach(item => {
+                cargoStats[item.id] = (cargoStats[item.id] || 0) + 1;
+            });
+            
+            const distinctItems = Object.entries(cargoStats).map(([type, count]) => {
+                const cargoType = cargoTypes.find(c => c.id === type);
+                return { type, count, cargoType };
+            });
+            
+            if (distinctItems.length === 0) {
+                const emptyItem = document.createElement('li');
+                emptyItem.className = 'cargo-hold-item empty';
+                emptyItem.textContent = '空';
+                cargoHoldList.appendChild(emptyItem);
+            } else {
+                distinctItems.slice(0, 4).forEach(itemInfo => {
+                    const item = document.createElement('li');
+                    item.className = 'cargo-hold-item';
+                    item.innerHTML = `<span class="label">${itemInfo.cargoType?.emoji || ''} ${itemInfo.cargoType?.name || itemInfo.type}</span><span class="value">x${itemInfo.count}</span>`;
+                    cargoHoldList.appendChild(item);
+                });
+            }
+            
+            const filled = Math.max(1, distinctItems.length);
+            for (let i = filled; i < 4; i++) {
+                const placeholder = document.createElement('li');
+                placeholder.className = 'cargo-hold-item empty';
+                placeholder.textContent = '空';
+                cargoHoldList.appendChild(placeholder);
+            }
+        }
+        
+        // 交易相关变量
+        let currentTrade = {
+            sourceId: null,
+            targetId: null,
+            quantity: 0,
+            step: 1
+        };
+        
+        // 显示交易菜单
+        function showTradeMenu(targetId) {
+            const currentPlayer = getCurrentPlayer(gameState);
+            if (!currentPlayer) return;
+            
+            // 检查本回合是否已交易
+            if (currentPlayer.hasTradedThisTurn) {
+                addLog('本回合已交易过，无法再次交易', 'error');
+                return;
+            }
+            
+            const overlay = document.getElementById('tradeMenuOverlay');
+            const title = document.getElementById('tradeMenuTitle');
+            const buttonContainer = document.getElementById('tradeMenuButtons');
+            const quantityArea = document.getElementById('tradeQuantityArea');
+            
+            const city = getCityById(currentPlayer.position, gameState);
+            const marketRates = getMarketRates(city, gameState) || {};
+            const targetName = targetId === 'silver' ? '白银' : (cargoTypes.find(c => c.id === targetId)?.name || targetId);
+            
+            title.textContent = `兑换 → ${targetName} (兑率 ${marketRates[targetId] || '?'})`;
+            buttonContainer.innerHTML = '';
+            
+            const tradable = ['silver'];
+            const cargoStats = {};
+            currentPlayer.cargo.forEach(item => {
+                cargoStats[item.id] = (cargoStats[item.id] || 0) + 1;
+            });
+            
+            Object.keys(cargoStats).forEach(id => {
+                if (marketRates[id] !== undefined && cargoStats[id] > 0) {
+                    tradable.push(id);
+                }
+            });
+            
+            currentTrade = { targetId, sourceId: null, quantity: 0, step: 1 };
+            quantityArea.style.display = 'none';
+            
+            tradable.forEach(sourceId => {
+                const sourceName = sourceId === 'silver' ? '白银' : (cargoTypes.find(c => c.id === sourceId)?.name || sourceId);
+                const available = sourceId === 'silver' ? currentPlayer.silver : (cargoStats[sourceId] || 0);
+                const btn = document.createElement('button');
+                btn.textContent = `${sourceName} (库存 ${available})`;
+                btn.onclick = () => {
+                    selectTradeSource(sourceId, targetId, marketRates);
+                };
+                buttonContainer.appendChild(btn);
+            });
+            
+            overlay.style.display = 'flex';
+        }
+        
+        // 选择交易源
+        function selectTradeSource(sourceId, targetId, marketRates) {
+            const quantityArea = document.getElementById('tradeQuantityArea');
+            const quantityInput = document.getElementById('tradeQuantityInput');
+            const quantityHint = document.getElementById('tradeQuantityHint');
+            const tradePreview = document.getElementById('tradePreview');
+            
+            currentTrade.sourceId = sourceId;
+            currentTrade.targetId = targetId;
+            const sourceRate = marketRates[sourceId];
+            const targetRate = marketRates[targetId];
+            
+            if (!sourceRate || !targetRate) {
+                addLog('该物品不在当前行情中', 'error');
+                return;
+            }
+            
+            currentTrade.step = sourceRate;
+            const currentPlayer = getCurrentPlayer(gameState);
+            const cargoStats = {};
+            currentPlayer.cargo.forEach(item => {
+                cargoStats[item.id] = (cargoStats[item.id] || 0) + 1;
+            });
+            
+            const available = sourceId === 'silver' ? currentPlayer.silver : (cargoStats[sourceId] || 0);
+            if (available < sourceRate) {
+                addLog('源物品数量不足，无法交易', 'error');
+                return;
+            }
+            
+            currentTrade.quantity = sourceRate;
+            quantityInput.min = sourceRate;
+            quantityInput.step = sourceRate;
+            quantityInput.value = currentTrade.quantity;
+            quantityHint.textContent = `步进: ${sourceRate}，每次 +${sourceRate} / -${sourceRate}`;
+            updateTradePreview();
+            quantityArea.style.display = 'block';
+        }
+        
+        // 减少交易数量
+        function decreaseTradeQuantity() {
+            const next = currentTrade.quantity - currentTrade.step;
+            if (next >= currentTrade.step) {
+                currentTrade.quantity = next;
+                document.getElementById('tradeQuantityInput').value = currentTrade.quantity;
+                updateTradePreview();
+            }
+        }
+        
+        // 增加交易数量
+        function increaseTradeQuantity() {
+            const currentPlayer = getCurrentPlayer(gameState);
+            const cargoStats = {};
+            currentPlayer.cargo.forEach(item => {
+                cargoStats[item.id] = (cargoStats[item.id] || 0) + 1;
+            });
+            
+            const available = currentTrade.sourceId === 'silver' ? currentPlayer.silver : (cargoStats[currentTrade.sourceId] || 0);
+            const next = currentTrade.quantity + currentTrade.step;
+            if (next <= available) {
+                currentTrade.quantity = next;
+                document.getElementById('tradeQuantityInput').value = currentTrade.quantity;
+                updateTradePreview();
+            }
+        }
+        
+        // 更新交易预览
+        function updateTradePreview() {
+            const tradePreview = document.getElementById('tradePreview');
+            const currentPlayer = getCurrentPlayer(gameState);
+            const city = getCityById(currentPlayer.position, gameState);
+            
+            if (!city || !currentTrade.sourceId || !currentTrade.targetId || !currentTrade.quantity) {
+                tradePreview.textContent = '预计获得：0';
+                return;
+            }
+            
+            const marketRates = getMarketRates(city, gameState) || {};
+            const sourceRate = marketRates[currentTrade.sourceId];
+            const targetRate = marketRates[currentTrade.targetId];
+            
+            if (!sourceRate || !targetRate) {
+                tradePreview.textContent = '预计获得：0';
+                return;
+            }
+            
+            const targetAmount = Math.floor(currentTrade.quantity * targetRate / sourceRate);
+            const targetName = currentTrade.targetId === 'silver' ? '银锭' : (cargoTypes.find(c => c.id === currentTrade.targetId)?.name || currentTrade.targetId);
+            tradePreview.textContent = `预计获得：${targetAmount}${targetName}`;
+        }
+        
+        // 输入框更新
+        function updateTradePreviewFromInput() {
+            let v = parseInt(document.getElementById('tradeQuantityInput').value, 10);
+            if (Number.isNaN(v) || v < currentTrade.step) {
+                v = currentTrade.step;
+            }
+            
+            const currentPlayer = getCurrentPlayer(gameState);
+            const cargoStats = {};
+            currentPlayer.cargo.forEach(item => {
+                cargoStats[item.id] = (cargoStats[item.id] || 0) + 1;
+            });
+            
+            const available = currentTrade.sourceId === 'silver' ? currentPlayer.silver : (cargoStats[currentTrade.sourceId] || 0);
+            v = Math.max(0, Math.min(available, v));
+            v = Math.floor(v / currentTrade.step) * currentTrade.step;
+            currentTrade.quantity = v;
+            document.getElementById('tradeQuantityInput').value = v;
+            updateTradePreview();
+        }
+        
+        // 确认交易
+        function confirmTrade() {
+            const selectedQuantity = parseInt(document.getElementById('tradeQuantityInput').value, 10);
+            if (!currentTrade.sourceId || !selectedQuantity || selectedQuantity <= 0) {
+                addLog('请先选择源物品并输入有效数量', 'error');
+                return;
+            }
+            
+            // 如果是联机模式，通过服务器执行交易
+            if (isMultiplayerMode && multiplayerAdapter) {
+                if (!multiplayerAdapter.isMyTurn()) {
+                    addLog('不是你的回合', 'error');
+                    closeTradeMenu();
+                    return;
+                }
+                
+                const city = getCityById(getCurrentPlayer(gameState).position, gameState);
+                const marketRates = getMarketRates(city, gameState) || {};
+                const sourceRate = marketRates[currentTrade.sourceId];
+                const targetRate = marketRates[currentTrade.targetId];
+                
+                if (!sourceRate || !targetRate) {
+                    addLog('交易汇率无效', 'error');
+                    closeTradeMenu();
+                    return;
+                }
+                
+                const targetAmount = Math.floor(selectedQuantity * targetRate / sourceRate);
+                
+                multiplayerAdapter.trade(
+                    currentTrade.sourceId,
+                    currentTrade.targetId,
+                    selectedQuantity,
+                    targetAmount
+                );
+                
+                closeTradeMenu();
+                return;
+            }
+            
+            // 单机模式：使用交易系统执行交易
+            const result = executeTrade(
+                gameState,
+                currentTrade.sourceId,
+                currentTrade.targetId,
+                selectedQuantity
+            );
+            
+            if (result.success) {
+                addLog(result.message, 'trade');
+                updateUI();
+                updateMarketDisplay();
+                updateCargoHoldDisplay();
+                renderMap(gameState);
+            } else {
+                addLog(result.message, 'error');
+            }
+            
+            closeTradeMenu();
+        }
+        
+        // 关闭交易菜单
+        window.closeTradeMenu = function() {
+            const overlay = document.getElementById('tradeMenuOverlay');
+            if (overlay) {
+                overlay.style.display = 'none';
+            }
+        };
+        
+        // 聊天功能
+        window.handleChatKeyPress = function(event) {
+            if (event.key === 'Enter') {
+                sendChatMessage();
+            }
+        };
+        
+        window.sendChatMessage = function() {
+            const chatInput = document.getElementById('chatInput');
+            const message = chatInput.value.trim();
+            
+            if (!message) return;
+            
+            // 如果是联机模式，通过服务器发送
+            if (isMultiplayerMode && multiplayerAdapter) {
+                multiplayerAdapter.sendChat(message);
+            } else {
+                // 单机模式，直接显示
+                addChatMessage('我', message);
+            }
+            
+            chatInput.value = '';
+        };
+        
+        function addChatMessage(sender, message) {
+            const chatMessages = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.style.marginBottom = '5px';
+            messageDiv.style.fontSize = '0.9rem';
+            messageDiv.innerHTML = `<span style="color: #4a90e2;">${sender}:</span> <span style="color: #fff;">${message}</span>`;
+            
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+        
+        // 添加日志
+        function addLog(message, type = 'system') {
+            const logContent = document.getElementById('logContent');
+            const entry = document.createElement('div');
+            entry.className = `log-entry new ${type}`;
+            
+            // 添加图标
+            let icon = '📝';
+            if (type === 'system') icon = '⚙️';
+            else if (type === 'move') icon = '🚶';
+            else if (type === 'trade') icon = '💰';
+            else if (type === 'event') icon = '🎲';
+            else if (type === 'error') icon = '❌';
+            else if (type === 'chat') icon = '💬';
+            else if (type === 'connection') icon = '🔗';
+            
+            const timestamp = new Date().toLocaleTimeString().slice(0, 5);
+            entry.innerHTML = `<span class="log-timestamp">${timestamp}</span><span class="log-icon">${icon}</span> ${message}`;
+            
+            logContent.appendChild(entry);
+            
+            setTimeout(() => entry.classList.remove('new'), 1000);
+            
+            // 确保滚动到最新消息
+            setTimeout(() => {
+                logContent.scrollTop = logContent.scrollHeight;
+            }, 10);
+            
+            const entries = logContent.getElementsByClassName('log-entry');
+            if (entries.length > 30) {
+                logContent.removeChild(entries[0]);
+            }
+        }
+        
+        // 过滤日志
+        window.filterLogs = function(filterType) {
+            const logEntries = document.querySelectorAll('#logContent .log-entry');
+            const filterButtons = document.querySelectorAll('.log-filter-btn');
+            
+            // 更新按钮状态
+            filterButtons.forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            // 过滤显示
+            logEntries.forEach(entry => {
+                if (filterType === 'all') {
+                    entry.style.display = 'block';
+                } else if (filterType === 'system') {
+                    entry.style.display = entry.classList.contains('system') ? 'block' : 'none';
+                } else if (filterType === 'game') {
+                    const isGameLog = entry.classList.contains('move') || 
+                                     entry.classList.contains('trade') || 
+                                     entry.classList.contains('event');
+                    entry.style.display = isGameLog ? 'block' : 'none';
+                }
+            });
+        };
+        
+        // 清空日志
+        window.clearLogs = function() {
+            const logContent = document.getElementById('logContent');
+            logContent.innerHTML = '<div class="log-empty"><div class="log-empty-icon">📜</div>日志已清空</div>';
+            addLog('📜 日志已清空', 'system');
+        };
+        
+        // 关闭玩家选择窗口
+        window.closePlayerSelect = function() {
+            document.getElementById('playerSelectOverlay').style.display = 'none';
+        };
+        
+        // 页面加载完成后初始化游戏
+        window.addEventListener('DOMContentLoaded', initGame);
+        
+        // 导出调试函数
+        window.debug = {
+            gameState: () => gameState,
+            multiplayerAdapter: () => multiplayerAdapter,
+            getCurrentPlayer,
+            getAllPlayers,
+            addLog,
+            updateUI,
+            updateMarketDisplay,
+            updateCargoHoldDisplay
+        };
+        
+        // 关键修复：将界面刷新函数导出到window对象
+        window.updateUI = updateUI;
+        window.updateMarketDisplay = updateMarketDisplay;
+        window.updateCargoHoldDisplay = updateCargoHoldDisplay;
+    </script>
+</body>
+</html>
